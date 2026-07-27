@@ -43,6 +43,17 @@ app.use(
 // Body parser
 app.use(express.json());
 
+// Fix Express 5 query getter mutability for express-mongo-sanitize compatibility
+app.use((req, res, next) => {
+  Object.defineProperty(req, "query", {
+    value: { ...req.query },
+    writable: true,
+    configurable: true,
+    enumerable: true,
+  });
+  next();
+});
+
 // Sanitize data against NoSQL query injection
 app.use(mongoSanitize());
 
@@ -119,3 +130,5 @@ const startServer = async () => {
 };
 
 startServer();
+
+module.exports = app;
