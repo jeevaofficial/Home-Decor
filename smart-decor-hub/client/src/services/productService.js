@@ -1,8 +1,8 @@
 import API from "./api";
 
 // --- Product Service ---
-const getProducts = async () => {
-  const response = await API.get("/products");
+const getProducts = async (params = {}) => {
+  const response = await API.get("/products", { params });
   return response.data;
 };
 
@@ -23,6 +23,11 @@ const updateProduct = async (id, productData) => {
 
 const deleteProduct = async (id) => {
   const response = await API.delete(`/products/${id}`);
+  return response.data;
+};
+
+const getSearchSuggestions = async (query) => {
+  const response = await API.get("/products/search/suggestions", { params: { q: query } });
   return response.data;
 };
 
@@ -112,12 +117,26 @@ const uploadImage = async (file) => {
   return response.data; // returns { imageUrl }
 };
 
+const uploadMultipleImages = async (files) => {
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append("images", file);
+  }
+  const response = await API.post("/upload/multiple", formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
+  return response.data; // returns { imageUrls: [...] }
+};
+
 const productService = {
   getProducts,
   getProductById,
   createProduct,
   updateProduct,
   deleteProduct,
+  getSearchSuggestions,
   getCategories,
   getCategoryBySlug,
   createCategory,
@@ -133,6 +152,7 @@ const productService = {
   deleteQuote,
   getDashboardStats,
   uploadImage,
+  uploadMultipleImages,
 };
 
 export default productService;

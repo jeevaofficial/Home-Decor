@@ -78,6 +78,19 @@ const limiter = rateLimit({
 
 app.use("/api", limiter);
 
+// Strict rate limiting for authentication (register/login)
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // Limit each IP to 10 login or registration attempts per 15 minutes
+  message: {
+    message: "Too many login or registration attempts from this IP. Please try again after 15 minutes.",
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.use("/api/auth", authLimiter);
+
 // Database connection status check middleware
 app.use("/api", (req, res, next) => {
   if (mongoose.connection.readyState !== 1) {
@@ -97,6 +110,9 @@ app.use("/api/inquiries", require("./routes/inquiryRoutes"));
 app.use("/api/quotes", require("./routes/quoteRoutes"));
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));
 app.use("/api/upload", require("./routes/uploadRoutes"));
+app.use("/api/cart", require("./routes/cartRoutes"));
+app.use("/api/payment", require("./routes/paymentRoutes"));
+app.use("/api/orders", require("./routes/orderRoutes"));
 
 app.get("/", (req, res) => {
   res.json({

@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Target, Eye, CheckCircle, ArrowRight } from "lucide-react";
 import { BUSINESS, SERVICES, WHY_CHOOSE_US } from "../constants/business";
+import SEO from "../components/SEO";
 
 const About = () => {
   useEffect(() => {
@@ -10,6 +11,11 @@ const About = () => {
 
   return (
     <div className="space-y-20 py-12 sm:py-16">
+      <SEO
+        title={`About Us | ${BUSINESS.name}`}
+        description="Learn more about BEST HOME DECORS, your premier choice for premium mosquito mesh screens, custom designer curtains, and office blinds in Hosur."
+        keywords="home decor Hosur, about Best Home Decors, window installation experts"
+      />
       {/* Hero */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center space-y-4 max-w-3xl mx-auto">

@@ -11,6 +11,7 @@ import {
   Home,
   Menu,
   X,
+  Truck,
 } from "lucide-react";
 
 const AdminLayout = () => {
@@ -27,6 +28,7 @@ const AdminLayout = () => {
     { name: "Dashboard", path: "/admin/dashboard", icon: LayoutDashboard },
     { name: "Products", path: "/admin/products", icon: Package },
     { name: "Categories", path: "/admin/categories", icon: Layers },
+    { name: "Orders", path: "/admin/orders", icon: Truck },
     { name: "Inquiries", path: "/admin/inquiries", icon: Inbox },
     { name: "Quotes", path: "/admin/quotes", icon: FileText },
   ];

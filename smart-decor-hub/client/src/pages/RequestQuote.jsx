@@ -27,8 +27,8 @@ const RequestQuote = () => {
     document.title = `Get Free Quote | ${BUSINESS.name}`;
 
     productService
-      .getProducts()
-      .then(setProducts)
+      .getProducts({ status: "Active" })
+      .then((data) => setProducts(data.products || []))
       .catch(() => {});
   }, []);
 

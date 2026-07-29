@@ -1,12 +1,14 @@
 import React, { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { Menu, X, Home, User, LogOut, LayoutDashboard, Phone } from "lucide-react";
+import { useCart } from "../context/CartContext";
+import { Menu, X, Home, User, LogOut, LayoutDashboard, Phone, ShoppingBag } from "lucide-react";
 import { BUSINESS } from "../constants/business";
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { cartCount, openCart } = useCart();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -66,9 +68,28 @@ const Navbar = () => {
             </a>
           </div>
 
-          <div className="hidden lg:flex items-center">
+          <div className="hidden lg:flex items-center gap-2">
+            <button
+              onClick={openCart}
+              className="relative p-2.5 text-gray-600 hover:text-primary-700 bg-gray-50 hover:bg-primary-50 rounded-full transition-all cursor-pointer mr-1"
+              aria-label="Open cart"
+            >
+              <ShoppingBag size={20} />
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 bg-primary-600 text-white text-[10px] font-black w-5 h-5 flex items-center justify-center rounded-full border-2 border-white shadow-sm">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+
             {user ? (
               <div className="flex items-center space-x-3 ml-2">
+                <Link
+                  to="/orders"
+                  className="text-sm font-semibold text-gray-600 hover:text-primary-700 mr-1"
+                >
+                  Orders
+                </Link>
                 <Link
                   to="/admin/dashboard"
                   className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-primary-700"
@@ -95,13 +116,27 @@ const Navbar = () => {
             )}
           </div>
 
-          <button
-            onClick={() => setIsOpen(!isOpen)}
-            className="lg:hidden p-2 text-accent-charcoal rounded-lg hover:bg-gray-100"
-            aria-label="Toggle menu"
-          >
-            {isOpen ? <X size={26} /> : <Menu size={26} />}
-          </button>
+          <div className="flex items-center gap-2 lg:hidden">
+            <button
+              onClick={openCart}
+              className="relative p-2.5 text-gray-600 hover:text-primary-700 bg-gray-50 hover:bg-primary-50 rounded-full transition-all cursor-pointer"
+              aria-label="Open cart"
+            >
+              <ShoppingBag size={20} />
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-primary-600 text-white text-[10px] font-black w-5 h-5 flex items-center justify-center rounded-full border-2 border-white shadow-sm">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => setIsOpen(!isOpen)}
+              className="p-2 text-accent-charcoal rounded-lg hover:bg-gray-100"
+              aria-label="Toggle menu"
+            >
+              {isOpen ? <X size={26} /> : <Menu size={26} />}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -141,6 +176,13 @@ const Navbar = () => {
             <hr className="my-3 border-gray-100" />
             {user ? (
               <>
+                <Link
+                  to="/orders"
+                  onClick={() => setIsOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2.5 text-gray-700 font-medium"
+                >
+                  Order History
+                </Link>
                 <Link
                   to="/admin/dashboard"
                   onClick={() => setIsOpen(false)}

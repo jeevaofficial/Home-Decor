@@ -11,12 +11,14 @@ import About from "../pages/About";
 import Gallery from "../pages/Gallery";
 import Contact from "../pages/Contact";
 import RequestQuote from "../pages/RequestQuote";
+import PaymentHistory from "../pages/PaymentHistory";
 import NotFound from "../pages/NotFound";
 
 import Login from "../admin/Login";
 import Dashboard from "../admin/Dashboard";
 import AdminProducts from "../admin/Products";
 import AdminCategories from "../admin/Categories";
+import OrderManagement from "../admin/OrderManagement";
 import AdminInquiries from "../admin/Inquiries";
 import AdminQuotes from "../admin/Quotes";
 
@@ -39,6 +41,14 @@ const AppRoutes = () => {
       <Route path="/gallery" element={<Gallery />} />
       <Route path="/contact" element={<Contact />} />
       <Route path="/request-quote" element={<RequestQuote />} />
+      <Route
+        path="/orders"
+        element={
+          <ProtectedRoute>
+            <PaymentHistory />
+          </ProtectedRoute>
+        }
+      />
 
       <Route path="/admin/login" element={<Login />} />
 
@@ -54,6 +64,7 @@ const AppRoutes = () => {
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="products" element={<AdminProducts />} />
         <Route path="categories" element={<AdminCategories />} />
+        <Route path="orders" element={<OrderManagement />} />
         <Route path="inquiries" element={<AdminInquiries />} />
         <Route path="quotes" element={<AdminQuotes />} />
       </Route>

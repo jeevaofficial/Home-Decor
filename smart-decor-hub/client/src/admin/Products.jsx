@@ -19,11 +19,22 @@ const Products = () => {
     description: "",
     stock: "",
     image: "",
+    images: [],
+    brand: "BEST HOME DECORS",
+    discount: "",
+    sku: "",
+    isFeatured: false,
+    status: "Active",
+    features: "",
   });
+
+  // Specifications state
+  const [specs, setSpecs] = useState([]);
 
   // Upload States
   const [uploading, setUploading] = useState(false);
   const [uploadSuccess, setUploadSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   // Error/Alert states
   const [error, setError] = useState("");
@@ -34,7 +45,7 @@ const Products = () => {
     try {
       const prodData = await productService.getProducts();
       const catData = await productService.getCategories();
-      setProducts(prodData);
+      setProducts(prodData.products || []);
       setCategories(catData);
     } catch (err) {
       setError("Failed to load catalog data.");
@@ -48,26 +59,57 @@ const Products = () => {
   }, []);
 
   const handleInputChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value, type, checked } = e.target;
+    setFormData({
+      ...formData,
+      [name]: type === "checkbox" ? checked : value,
+    });
   };
 
-  const handleFileUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+  const handleMultipleFileUpload = async (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length === 0) return;
 
     setUploading(true);
     setUploadSuccess(false);
     setError("");
 
     try {
-      const data = await productService.uploadImage(file);
-      setFormData((prev) => ({ ...prev, image: data.imageUrl }));
+      const data = await productService.uploadMultipleImages(files);
+      setFormData((prev) => {
+        const updatedImages = [...(prev.images || []), ...data.imageUrls];
+        return {
+          ...prev,
+          images: updatedImages,
+          image: prev.image || data.imageUrls[0] || "",
+        };
+      });
       setUploadSuccess(true);
     } catch (err) {
-      setError(err.response?.data?.message || "Image upload failed. Ensure server is running.");
+      setError(err.response?.data?.message || "Multiple image upload failed.");
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleRemoveImage = (index) => {
+    setFormData((prev) => {
+      const updated = (prev.images || []).filter((_, idx) => idx !== index);
+      return {
+        ...prev,
+        images: updated,
+        image: prev.image === prev.images[index] ? (updated[0] || "") : prev.image,
+      };
+    });
+  };
+
+  // Specs management handlers
+  const addSpecRow = () => setSpecs([...specs, { key: "", val: "" }]);
+  const removeSpecRow = (index) => setSpecs(specs.filter((_, idx) => idx !== index));
+  const handleSpecChange = (index, field, value) => {
+    const updated = [...specs];
+    updated[index][field] = value;
+    setSpecs(updated);
   };
 
   const handleEdit = (product) => {
@@ -79,7 +121,15 @@ const Products = () => {
       description: product.description,
       stock: product.stock,
       image: product.image || "",
+      images: product.images || [],
+      brand: product.brand || "BEST HOME DECORS",
+      discount: product.discount || "",
+      sku: product.sku || "",
+      isFeatured: product.isFeatured || false,
+      status: product.status || "Active",
+      features: (product.features || []).join(", "),
     });
+    setSpecs(Object.entries(product.specifications || {}).map(([key, val]) => ({ key, val })));
     setUploadSuccess(product.image ? true : false);
     setShowForm(true);
   };
@@ -108,7 +158,15 @@ const Products = () => {
       description: "",
       stock: "",
       image: "",
+      images: [],
+      brand: "BEST HOME DECORS",
+      discount: "",
+      sku: "",
+      isFeatured: false,
+      status: "Active",
+      features: "",
     });
+    setSpecs([]);
     setUploadSuccess(false);
     setError("");
   };
@@ -117,6 +175,14 @@ const Products = () => {
     e.preventDefault();
     setError("");
     setSuccessMsg("");
+    setSubmitting(true);
+
+    const specMap = {};
+    specs.forEach((s) => {
+      if (s.key.trim() && s.val.trim()) {
+        specMap[s.key.trim()] = s.val.trim();
+      }
+    });
 
     const payload = {
       name: formData.name,
@@ -125,6 +191,14 @@ const Products = () => {
       description: formData.description,
       stock: Number(formData.stock) || 0,
       image: formData.image,
+      images: formData.images,
+      brand: formData.brand,
+      discount: formData.discount ? Number(formData.discount) : 0,
+      sku: formData.sku,
+      isFeatured: formData.isFeatured,
+      status: formData.status,
+      features: formData.features,
+      specifications: specMap,
     };
 
     try {
@@ -140,6 +214,8 @@ const Products = () => {
     } catch (err) {
       const msg = err.response?.data?.errors?.[0] || err.response?.data?.message || "Failed to save product.";
       setError(msg);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -153,12 +229,12 @@ const Products = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 sm:p-8 rounded-3xl border border-gray-100 shadow-sm gap-4">
         <div className="space-y-1">
           <h1 className="font-bold text-2xl text-accent-charcoal">Manage Products</h1>
-          <p className="text-gray-500 text-sm">Add, edit or remove products from the catalog.</p>
+          <p className="text-gray-500 text-sm">Add, edit or remove products from the showroom catalog.</p>
         </div>
 
         <button
           onClick={() => setShowForm(true)}
-          className="bg-primary-600 hover:bg-primary-700 text-white font-semibold text-xs uppercase tracking-wider py-3 px-6 rounded-full shadow-md flex items-center gap-1.5"
+          className="bg-primary-600 hover:bg-primary-700 text-white font-semibold text-xs uppercase tracking-wider py-3 px-6 rounded-full shadow-md flex items-center gap-1.5 transition-all"
         >
           <Plus size={16} />
           Add Product
@@ -179,10 +255,10 @@ const Products = () => {
         </div>
       )}
 
-      {/* Main product management modal/form panel */}
+      {/* Product Modal */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-accent-charcoal bg-opacity-60 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 relative border border-gray-100 shadow-2xl">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 relative border border-gray-100 shadow-2xl max-h-[90vh] flex flex-col">
             <button
               onClick={handleCloseForm}
               className="absolute top-6 right-6 text-gray-400 hover:text-gray-600 focus:outline-none"
@@ -194,10 +270,11 @@ const Products = () => {
               <h3 className="font-sans font-bold text-lg text-accent-charcoal">
                 {editingId ? "Edit Decor Product" : "Add New Decor Product"}
               </h3>
-              <p className="text-gray-400 text-xs font-light">Specify layout parameters and detail values below.</p>
+              <p className="text-gray-400 text-xs font-light font-sans">Provide all specs and options below.</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="overflow-y-auto pr-2 space-y-4 max-h-[65vh]">
+              {/* Row 1 */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Name</label>
@@ -207,7 +284,7 @@ const Products = () => {
                     required
                     value={formData.name}
                     onChange={handleInputChange}
-                    placeholder="Premium Velvet Armchair"
+                    placeholder="Premium Velvet Curtains"
                     className="w-full bg-accent-cream border border-gray-100 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none"
                   />
                 </div>
@@ -231,6 +308,35 @@ const Products = () => {
                 </div>
               </div>
 
+              {/* Row 2 */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Brand</label>
+                  <input
+                    type="text"
+                    name="brand"
+                    value={formData.brand}
+                    onChange={handleInputChange}
+                    placeholder="BEST HOME DECORS"
+                    className="w-full bg-accent-cream border border-gray-100 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">SKU Code</label>
+                  <input
+                    type="text"
+                    name="sku"
+                    required
+                    value={formData.sku}
+                    onChange={handleInputChange}
+                    placeholder="BHD-MOS-001"
+                    className="w-full bg-accent-cream border border-gray-100 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Row 3 */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Price (Rs.)</label>
@@ -248,6 +354,23 @@ const Products = () => {
                 </div>
 
                 <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Discount (%)</label>
+                  <input
+                    type="number"
+                    name="discount"
+                    min="0"
+                    max="100"
+                    value={formData.discount}
+                    onChange={handleInputChange}
+                    placeholder="10"
+                    className="w-full bg-accent-cream border border-gray-100 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Row 4 */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
                   <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Stock Count</label>
                   <input
                     type="number"
@@ -259,8 +382,38 @@ const Products = () => {
                     className="w-full bg-accent-cream border border-gray-100 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none"
                   />
                 </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Product Status</label>
+                  <select
+                    name="status"
+                    value={formData.status}
+                    onChange={handleInputChange}
+                    className="w-full bg-accent-cream border border-gray-100 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Draft">Draft</option>
+                    <option value="Archived">Archived</option>
+                  </select>
+                </div>
               </div>
 
+              {/* Checkboxes / Featured */}
+              <div className="flex items-center gap-2 py-1">
+                <input
+                  type="checkbox"
+                  name="isFeatured"
+                  id="isFeatured"
+                  checked={formData.isFeatured}
+                  onChange={handleInputChange}
+                  className="rounded text-primary-600 focus:ring-primary-500 h-4 w-4"
+                />
+                <label htmlFor="isFeatured" className="text-xs font-semibold text-gray-600 select-none">
+                  Display as Featured Product on Homepage
+                </label>
+              </div>
+
+              {/* Description */}
               <div className="space-y-1.5">
                 <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Description</label>
                 <textarea
@@ -274,43 +427,117 @@ const Products = () => {
                 ></textarea>
               </div>
 
-              {/* Upload UI component */}
+              {/* Features (Comma Separated) */}
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Features (Comma Separated)</label>
+                <input
+                  type="text"
+                  name="features"
+                  value={formData.features}
+                  onChange={handleInputChange}
+                  placeholder="UV protection, Waterproof, Eco-friendly material"
+                  className="w-full bg-accent-cream border border-gray-100 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none"
+                />
+              </div>
+
+              {/* Specifications Map */}
               <div className="space-y-2">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">Product Image</label>
-                <div className="flex items-center gap-4">
-                  <label className="flex items-center justify-center gap-1.5 bg-accent-cream hover:bg-gray-100 border border-gray-200 text-gray-600 hover:text-accent-charcoal text-xs font-semibold px-4 py-2.5 rounded-xl cursor-pointer transition-all">
-                    <Upload size={16} />
-                    {uploading ? "Uploading..." : "Select File"}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </label>
-                  {uploadSuccess && (
-                    <span className="text-xs text-emerald-600 flex items-center gap-1">
-                      <Check size={16} /> Image Linked
-                    </span>
-                  )}
+                <div className="flex justify-between items-center">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Specifications</label>
+                  <button
+                    type="button"
+                    onClick={addSpecRow}
+                    className="text-[10px] font-bold text-primary-600 hover:text-primary-700 flex items-center gap-1"
+                  >
+                    <Plus size={12} /> Add Specification
+                  </button>
                 </div>
-                {formData.image && (
-                  <div className="mt-2 relative w-20 h-20 rounded-xl overflow-hidden border border-gray-100 shadow-sm">
-                    <img
-                      src={formData.image}
-                      alt="Preview"
-                      className="w-full h-full object-cover"
-                    />
+                {specs.length > 0 && (
+                  <div className="space-y-2">
+                    {specs.map((spec, idx) => (
+                      <div key={idx} className="flex gap-2 items-center">
+                        <input
+                          type="text"
+                          placeholder="Property (e.g. Material)"
+                          value={spec.key}
+                          onChange={(e) => handleSpecChange(idx, "key", e.target.value)}
+                          className="flex-1 bg-accent-cream border border-gray-100 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-primary-500"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Value (e.g. Polyester)"
+                          value={spec.val}
+                          onChange={(e) => handleSpecChange(idx, "val", e.target.value)}
+                          className="flex-1 bg-accent-cream border border-gray-100 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-primary-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeSpecRow(idx)}
+                          className="text-red-500 hover:text-red-700 p-1.5"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
 
+              {/* Image Upload Component */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">Product Images (Max 5)</label>
+                <div className="flex items-center gap-4">
+                  <label className="flex items-center justify-center gap-1.5 bg-accent-cream hover:bg-gray-100 border border-gray-200 text-gray-600 hover:text-accent-charcoal text-xs font-semibold px-4 py-2.5 rounded-xl cursor-pointer transition-all">
+                    <Upload size={16} />
+                    {uploading ? "Uploading..." : "Select Files"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleMultipleFileUpload}
+                      className="hidden"
+                      disabled={uploading}
+                    />
+                  </label>
+                  {uploadSuccess && (
+                    <span className="text-xs text-emerald-600 flex items-center gap-1">
+                      <Check size={16} /> Linked
+                    </span>
+                  )}
+                </div>
+
+                {/* Preview Image Grid */}
+                {formData.images && formData.images.length > 0 && (
+                  <div className="grid grid-cols-5 gap-2 mt-2">
+                    {formData.images.map((img, idx) => (
+                      <div key={idx} className="relative w-full aspect-square rounded-xl overflow-hidden border border-gray-100 shadow-sm group">
+                        <img
+                          src={img}
+                          alt="Thumbnail Preview"
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveImage(idx)}
+                          className="absolute inset-0 bg-black bg-opacity-40 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Submit Button */}
               <button
                 type="submit"
-                disabled={uploading}
+                disabled={uploading || submitting}
                 className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold text-xs uppercase tracking-wider py-3.5 px-4 rounded-xl shadow-md transition-all flex items-center justify-center disabled:opacity-70 mt-2"
               >
-                {editingId ? "Update Product" : "Publish Product"}
+                {submitting
+                  ? (editingId ? "Updating..." : "Publishing...")
+                  : (editingId ? "Update Product" : "Publish Product")}
               </button>
             </form>
           </div>
@@ -325,10 +552,12 @@ const Products = () => {
               <thead>
                 <tr className="border-b border-gray-100 text-gray-400 font-bold uppercase tracking-wider bg-gray-50 bg-opacity-40">
                   <th className="p-5 font-semibold">Preview</th>
-                  <th className="p-5 font-semibold">Name</th>
+                  <th className="p-5 font-semibold">Name / SKU</th>
+                  <th className="p-5 font-semibold">Brand</th>
                   <th className="p-5 font-semibold">Category</th>
-                  <th className="p-5 font-semibold">Price</th>
+                  <th className="p-5 font-semibold">Price / Disc.</th>
                   <th className="p-5 font-semibold">Stock</th>
+                  <th className="p-5 font-semibold">Status</th>
                   <th className="p-5 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
@@ -350,9 +579,18 @@ const Products = () => {
                         )}
                       </div>
                     </td>
-                    <td className="p-5 font-medium text-accent-charcoal text-sm">{p.name}</td>
+                    <td className="p-5 font-medium text-accent-charcoal">
+                      <div className="text-sm font-semibold">{p.name}</div>
+                      <div className="text-[10px] text-gray-400 mt-0.5 uppercase tracking-wide">SKU: {p.sku || "N/A"}</div>
+                    </td>
+                    <td className="p-5 text-gray-500">{p.brand || "BEST HOME DECORS"}</td>
                     <td className="p-5 text-gray-500">{p.category}</td>
-                    <td className="p-5 font-bold text-accent-charcoal">{formatPrice(p.price)}</td>
+                    <td className="p-5">
+                      <div className="font-bold text-accent-charcoal">{formatPrice(p.price)}</div>
+                      {p.discount > 0 && (
+                        <div className="text-[10px] text-primary-600 font-semibold">{p.discount}% OFF</div>
+                      )}
+                    </td>
                     <td className="p-5">
                       <span className={`px-2 py-0.5 rounded-full font-bold text-[9px] uppercase tracking-wide border ${
                         p.stock > 0
@@ -360,6 +598,17 @@ const Products = () => {
                           : "bg-red-50 text-red-700 border-red-100"
                       }`}>
                         {p.stock}
+                      </span>
+                    </td>
+                    <td className="p-5">
+                      <span className={`px-2 py-0.5 rounded-full font-bold text-[9px] uppercase tracking-wide border ${
+                        p.status === "Active"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+                          : p.status === "Draft"
+                          ? "bg-yellow-50 text-yellow-700 border-yellow-100"
+                          : "bg-gray-50 text-gray-700 border-gray-100"
+                      }`}>
+                        {p.status || "Active"}
                       </span>
                     </td>
                     <td className="p-5 text-right flex items-center justify-end gap-2.5 h-20">

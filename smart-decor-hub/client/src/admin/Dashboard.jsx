@@ -6,123 +6,218 @@ import { formatPrice } from "../utils/formatPrice";
 import {
   Package,
   Layers,
-  Inbox,
-  FileText,
-  ArrowRight,
   TrendingUp,
   ClipboardList,
+  User,
+  ShoppingBag,
+  CreditCard,
+  AlertTriangle,
+  ArrowRight,
+  TrendingDown,
 } from "lucide-react";
 
 const Dashboard = () => {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     document.title = "Admin Dashboard | BEST HOME DECORS";
     productService
       .getDashboardStats()
       .then(setStats)
-      .catch(console.error)
+      .catch((err) => {
+        console.error(err);
+        setError("Failed to fetch dashboard metrics. Please check server connection.");
+      })
       .finally(() => setLoading(false));
   }, []);
 
   if (loading) return <Loader fullPage />;
 
   const summaryCards = [
-    { title: "Total Products", value: stats?.totalProducts || 0, icon: Package, link: "/admin/products", color: "text-blue-600 bg-blue-50" },
-    { title: "Categories", value: stats?.totalCategories || 0, icon: Layers, link: "/admin/categories", color: "text-purple-600 bg-purple-50" },
-    { title: "Inquiries", value: stats?.totalInquiries || 0, icon: Inbox, link: "/admin/inquiries", color: "text-amber-600 bg-amber-50" },
-    { title: "Quotes", value: stats?.totalQuotes || 0, icon: FileText, link: "/admin/quotes", color: "text-emerald-600 bg-emerald-50" },
+    {
+      title: "Total Revenue",
+      value: formatPrice(stats?.totalRevenue || 0),
+      icon: CreditCard,
+      link: "/admin/orders",
+      color: "text-emerald-600 bg-emerald-50 border-emerald-100",
+    },
+    {
+      title: "Fulfillment Orders",
+      value: stats?.totalOrders || 0,
+      icon: ShoppingBag,
+      link: "/admin/orders",
+      color: "text-blue-600 bg-blue-50 border-blue-100",
+    },
+    {
+      title: "Active Customers",
+      value: stats?.totalCustomers || 0,
+      icon: User,
+      link: "/admin/orders", // Linked to orders since they represent customers
+      color: "text-purple-600 bg-purple-50 border-purple-100",
+    },
+    {
+      title: "Product Inventory",
+      value: stats?.totalProducts || 0,
+      icon: Package,
+      link: "/admin/products",
+      color: "text-amber-600 bg-amber-50 border-amber-100",
+    },
   ];
 
+  // Helper to get max revenue value for scaling chart bars
+  const maxChartRevenue = stats?.revenueChartData?.reduce((max, d) => Math.max(max, d.revenue), 1) || 1;
+
   return (
-    <div className="p-4 sm:p-8 space-y-8">
-      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-        <h1 className="font-bold text-2xl text-accent-charcoal">Dashboard</h1>
-        <p className="text-gray-500 text-sm mt-1">BEST HOME DECORS — Admin Overview</p>
+    <div className="p-4 sm:p-8 space-y-6 sm:space-y-8 font-sans">
+      <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
+        <h1 className="font-bold text-2xl text-accent-charcoal">Fulfillment Hub</h1>
+        <p className="text-gray-500 text-xs mt-1">BEST HOME DECORS — Showroom Metrics & Logistics Overview</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-4 rounded-2xl font-semibold">
+          {error}
+        </div>
+      )}
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {summaryCards.map((card) => {
           const Icon = card.icon;
           return (
             <Link
               key={card.title}
               to={card.link}
-              className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow flex items-center gap-4"
+              className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow flex items-center gap-4"
             >
-              <div className={`p-3 rounded-xl ${card.color}`}>
+              <div className={`p-3.5 rounded-2xl border ${card.color}`}>
                 <Icon size={22} />
               </div>
               <div>
-                <span className="text-xs text-gray-400 block">{card.title}</span>
-                <span className="text-2xl font-bold text-accent-charcoal">{card.value}</span>
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">{card.title}</span>
+                <span className="text-xl sm:text-2xl font-black text-accent-charcoal leading-none block mt-1">
+                  {card.value}
+                </span>
               </div>
             </Link>
           );
         })}
       </div>
 
+      {/* Revenue Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-5">
-          <h3 className="font-bold text-accent-charcoal flex items-center gap-2">
-            <TrendingUp size={18} className="text-primary-700" />
-            Quote Status
+        {/* Sales Trend Bar Chart */}
+        <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-4 flex flex-col justify-between">
+          <h3 className="font-bold text-sm text-accent-charcoal flex items-center gap-2 border-b border-gray-50 pb-3">
+            <TrendingUp size={16} className="text-primary-700" />
+            Revenue Trend (Last 7 Days)
           </h3>
-          {["pending", "approved", "rejected"].map((status) => (
-            <div key={status} className="space-y-1">
-              <div className="flex justify-between text-xs font-medium text-gray-500 capitalize">
-                <span>{status}</span>
-                <span>{stats?.quotesByStatus?.[status] || 0}</span>
-              </div>
-              <div className="w-full bg-gray-100 rounded-full h-2">
-                <div
-                  className={`h-2 rounded-full ${
-                    status === "pending" ? "bg-amber-500" : status === "approved" ? "bg-emerald-500" : "bg-red-500"
-                  }`}
-                  style={{
-                    width: `${
-                      stats?.totalQuotes
-                        ? ((stats.quotesByStatus[status] || 0) / stats.totalQuotes) * 100
-                        : 0
-                    }%`,
-                  }}
-                />
-              </div>
+          
+          {stats?.revenueChartData?.length > 0 ? (
+            <div className="flex justify-between items-end gap-3 h-52 pt-4">
+              {stats.revenueChartData.map((d) => {
+                const heightPercent = (d.revenue / maxChartRevenue) * 100;
+                return (
+                  <div key={d._id} className="flex-1 flex flex-col items-center group relative h-full justify-end">
+                    {/* Tooltip */}
+                    <div className="absolute bottom-full mb-1 opacity-0 group-hover:opacity-100 transition-opacity bg-accent-charcoal text-white text-[9px] font-bold px-2 py-1 rounded shadow-lg z-20 pointer-events-none block whitespace-nowrap">
+                      {formatPrice(d.revenue)} ({d.ordersCount} orders)
+                    </div>
+                    {/* Bar */}
+                    <div
+                      style={{ height: `${Math.max(heightPercent, 4)}%` }}
+                      className="w-full bg-primary-700 hover:bg-primary-800 rounded-t-lg transition-all cursor-pointer shadow-sm"
+                    />
+                    {/* Label */}
+                    <span className="text-[9px] text-gray-400 font-bold mt-2 block leading-none">
+                      {new Date(d._id).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-          ))}
+          ) : (
+            <div className="h-52 flex items-center justify-center text-gray-400 text-xs">
+              No revenue captured in the last 7 days.
+            </div>
+          )}
         </div>
 
-        <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
-          <div className="flex justify-between items-center">
-            <h3 className="font-bold text-accent-charcoal flex items-center gap-2">
-              <ClipboardList size={18} className="text-primary-700" />
-              Recent Quotes
+        {/* Low Stock Warning Panel */}
+        <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-4">
+          <h3 className="font-bold text-sm text-accent-charcoal flex items-center gap-2 border-b border-gray-50 pb-3">
+            <AlertTriangle size={16} className="text-red-500" />
+            Low Stock Alerts
+          </h3>
+          <div className="space-y-3.5">
+            {stats?.lowStockProducts?.length > 0 ? (
+              stats.lowStockProducts.map((p) => (
+                <div key={p._id} className="flex items-center justify-between border-b border-gray-50 pb-2.5 last:border-0 last:pb-0">
+                  <div className="min-w-0">
+                    <h5 className="font-bold text-xs text-accent-charcoal truncate">{p.name}</h5>
+                    <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider block mt-0.5">SKU: {p.sku || "N/A"}</span>
+                  </div>
+                  <span className="bg-red-50 text-red-700 border border-red-100 px-2.5 py-0.5 rounded-full text-[10px] font-black">
+                    {p.stock} left
+                  </span>
+                </div>
+              ))
+            ) : (
+              <p className="text-gray-400 text-xs text-center py-6">All products have sufficient stock levels.</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Latest Orders & Best Sellers Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Latest Orders */}
+        <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-4">
+          <div className="flex justify-between items-center border-b border-gray-50 pb-3">
+            <h3 className="font-bold text-sm text-accent-charcoal flex items-center gap-2">
+              <ClipboardList size={16} className="text-primary-700" />
+              Latest Orders
             </h3>
-            <Link to="/admin/quotes" className="text-xs font-semibold text-primary-700 flex items-center gap-1">
+            <Link to="/admin/orders" className="text-xs font-semibold text-primary-700 flex items-center gap-1">
               View All <ArrowRight size={14} />
             </Link>
           </div>
-          {stats?.recentQuotes?.length > 0 ? (
+          {stats?.recentOrders?.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-gray-100 text-gray-400 uppercase tracking-wider">
+                  <tr className="text-gray-400 uppercase font-bold tracking-wider border-b border-gray-50">
+                    <th className="pb-2">Order Ref</th>
                     <th className="pb-2">Customer</th>
-                    <th className="pb-2">Product</th>
-                    <th className="pb-2">Budget</th>
+                    <th className="pb-2">Grand Total</th>
                     <th className="pb-2">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
-                  {stats.recentQuotes.map((q) => (
-                    <tr key={q._id}>
-                      <td className="py-2 font-medium">{q.customerName}</td>
-                      <td className="py-2 text-gray-500 max-w-[120px] truncate">{q.product}</td>
-                      <td className="py-2 font-bold">{formatPrice(q.amount)}</td>
-                      <td className="py-2">
-                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-amber-50 text-amber-700">
-                          {q.status}
+                  {stats.recentOrders.map((o) => (
+                    <tr key={o._id}>
+                      <td className="py-2.5 font-bold text-accent-charcoal">
+                        #{o._id.toString().slice(-8).toUpperCase()}
+                      </td>
+                      <td className="py-2.5 font-medium text-gray-500">
+                        {o.shippingAddress.name}
+                      </td>
+                      <td className="py-2.5 font-black text-accent-charcoal">
+                        {formatPrice(o.totalAmount)}
+                      </td>
+                      <td className="py-2.5">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wide border ${
+                            o.status === "Delivered"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+                              : o.status === "Pending"
+                              ? "bg-yellow-50 text-yellow-700 border-yellow-100"
+                              : "bg-primary-50 text-primary-700 border-primary-100"
+                          }`}
+                        >
+                          {o.status}
                         </span>
                       </td>
                     </tr>
@@ -131,40 +226,34 @@ const Dashboard = () => {
               </table>
             </div>
           ) : (
-            <p className="text-gray-400 text-sm text-center py-4">No quotes yet.</p>
+            <p className="text-gray-400 text-xs text-center py-6">No order logs yet.</p>
           )}
         </div>
-      </div>
 
-      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
-        <div className="flex justify-between items-center">
-          <h3 className="font-bold text-accent-charcoal flex items-center gap-2">
-            <Inbox size={18} className="text-primary-700" />
-            Recent Inquiries
+        {/* Best Selling Products */}
+        <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-4">
+          <h3 className="font-bold text-sm text-accent-charcoal flex items-center gap-2 border-b border-gray-50 pb-3">
+            <Package size={16} className="text-primary-700" />
+            Best Sellers
           </h3>
-          <Link to="/admin/inquiries" className="text-xs font-semibold text-primary-700 flex items-center gap-1">
-            View All <ArrowRight size={14} />
-          </Link>
-        </div>
-        {stats?.recentInquiries?.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {stats.recentInquiries.map((inq) => (
-              <div key={inq._id} className="bg-accent-gray p-4 rounded-xl border border-gray-100 space-y-2">
-                <div className="flex justify-between">
-                  <span className="font-bold text-sm">{inq.name}</span>
-                  <span className="text-[10px] text-gray-400">
-                    {new Date(inq.createdAt).toLocaleDateString()}
+          <div className="space-y-3.5">
+            {stats?.bestSellingProducts?.length > 0 ? (
+              stats.bestSellingProducts.map((p, idx) => (
+                <div key={idx} className="flex items-center justify-between border-b border-gray-50 pb-2.5 last:border-0 last:pb-0">
+                  <div className="min-w-0">
+                    <h5 className="font-bold text-xs text-accent-charcoal truncate">{p.name}</h5>
+                    <span className="text-[10px] text-gray-400 font-medium">Sold: {p.totalQty} units</span>
+                  </div>
+                  <span className="font-bold text-xs text-accent-charcoal">
+                    {formatPrice(p.totalSales)}
                   </span>
                 </div>
-                <span className="text-[10px] font-bold text-primary-700 uppercase">{inq.product}</span>
-                <p className="text-gray-500 text-xs line-clamp-2 italic">"{inq.message}"</p>
-                <span className="text-[10px] text-gray-400">{inq.phone}</span>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="text-gray-400 text-xs text-center py-6 font-medium">No sales recorded yet.</p>
+            )}
           </div>
-        ) : (
-          <p className="text-gray-400 text-sm text-center py-4">No inquiries yet.</p>
-        )}
+        </div>
       </div>
     </div>
   );

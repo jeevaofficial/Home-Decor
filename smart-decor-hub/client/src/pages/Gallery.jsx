@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { X, ChevronLeft, ChevronRight, Filter } from "lucide-react";
 import { BUSINESS, GALLERY_IMAGES } from "../constants/business";
+import SEO from "../components/SEO";
 
 const Gallery = () => {
   const [filter, setFilter] = useState("All");
@@ -38,6 +39,11 @@ const Gallery = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
+      <SEO
+        title={`Showroom Gallery | ${BUSINESS.name}`}
+        description={`Browse images of our professional installations, including high-grade mosquito mesh doors, designer curtains, and custom home window blinds in Hosur.`}
+        keywords="mosquito nets gallery, blinds designs, curtain patterns, home decor portfolio"
+      />
       <div className="text-center space-y-3 max-w-2xl mx-auto">
         <span className="section-heading">Our Work</span>
         <h1 className="font-bold text-3xl sm:text-4xl text-accent-charcoal">Project Gallery</h1>

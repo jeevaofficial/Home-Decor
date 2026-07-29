@@ -19,6 +19,7 @@ const Categories = () => {
   // Upload States
   const [uploading, setUploading] = useState(false);
   const [uploadSuccess, setUploadSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   // Error/Alert states
   const [error, setError] = useState("");
@@ -104,6 +105,7 @@ const Categories = () => {
     e.preventDefault();
     setError("");
     setSuccessMsg("");
+    setSubmitting(true);
 
     const payload = {
       name: formData.name,
@@ -124,6 +126,8 @@ const Categories = () => {
     } catch (err) {
       const msg = err.response?.data?.message || "Failed to save department.";
       setError(msg);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -240,10 +244,12 @@ const Categories = () => {
 
               <button
                 type="submit"
-                disabled={uploading}
+                disabled={uploading || submitting}
                 className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold text-xs uppercase tracking-wider py-3.5 px-4 rounded-xl shadow-md transition-all flex items-center justify-center disabled:opacity-70 mt-2"
               >
-                {editingId ? "Update Department" : "Publish Department"}
+                {submitting
+                  ? (editingId ? "Updating..." : "Publishing...")
+                  : (editingId ? "Update Department" : "Publish Department")}
               </button>
             </form>
           </div>

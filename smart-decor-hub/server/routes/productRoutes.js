@@ -11,6 +11,7 @@ const {
   getProductById,
   updateProduct,
   deleteProduct,
+  getSearchSuggestions,
 } = require("../controllers/productController");
 
 const router = express.Router();
@@ -18,6 +19,8 @@ const router = express.Router();
 router.route("/")
   .post(protect, admin, validateProduct, createProduct)
   .get(getProducts);
+
+router.get("/search/suggestions", getSearchSuggestions);
 
 router.route("/:id")
   .get(getProductById)

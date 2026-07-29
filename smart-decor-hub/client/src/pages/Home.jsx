@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import productService from "../services/productService";
 import ProductCard from "../components/ProductCard";
+import SEO from "../components/SEO";
 import CategoryCard from "../components/CategoryCard";
 import Loader from "../components/Loader";
 import {
@@ -47,10 +48,10 @@ const Home = () => {
     const fetchData = async () => {
       try {
         const [prodData, catData] = await Promise.all([
-          productService.getProducts(),
+          productService.getProducts({ status: "Active" }),
           productService.getCategories(),
         ]);
-        setProducts(prodData.slice(0, 6));
+        setProducts((prodData.products || []).slice(0, 6));
         setCategories(catData.length > 0 ? catData.slice(0, 3) : DEFAULT_CATEGORIES);
       } catch (error) {
         console.error("Error fetching data:", error);
@@ -68,8 +69,43 @@ const Home = () => {
 
   if (loading) return <Loader fullPage />;
 
+  const localBusinessSchema = {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "name": BUSINESS.name,
+    "image": "https://images.unsplash.com/photo-1629851179768-3069b165b4ec?w=600&q=80",
+    "@id": "https://best-home-decors.vercel.app/#localbusiness",
+    "url": "https://best-home-decors.vercel.app/",
+    "telephone": BUSINESS.phone,
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": BUSINESS.address,
+      "addressLocality": "Hosur",
+      "addressRegion": "Tamil Nadu",
+      "postalCode": "635109",
+      "addressCountry": "IN"
+    },
+    "geo": {
+      "@type": "GeoCoordinates",
+      "latitude": 12.7409,
+      "longitude": 77.8253
+    },
+    "openingHoursSpecification": {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+      "opens": "09:00",
+      "closes": "20:00"
+    }
+  };
+
   return (
     <div className="space-y-20 sm:space-y-28 pb-16">
+      <SEO
+        title={`${BUSINESS.name} | Premium Home Decor Solutions`}
+        description="Premium mosquito nets, custom curtains, and blinds installation in Hosur, Tamil Nadu. Direct showroom pricing with custom fit configurations."
+        keywords="mosquito nets Hosur, curtains Hosur, blinds Hosur, home decor, window screening"
+        schema={localBusinessSchema}
+      />
       {/* Hero Section */}
       <section className="relative min-h-[90vh] flex items-center overflow-hidden">
         <div className="absolute inset-0">

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import productService from "../services/productService";
 import { Mail, Phone, MapPin, CheckCircle2, Send, Clock, MessageCircle } from "lucide-react";
 import { BUSINESS } from "../constants/business";
+import SEO from "../components/SEO";
 
 const Contact = () => {
   const [formData, setFormData] = useState({
@@ -52,6 +53,11 @@ const Contact = () => {
 
   return (
     <div className="space-y-12 py-10 sm:py-14">
+      <SEO
+        title={`Contact Us | ${BUSINESS.name}`}
+        description={`Get in touch with BEST HOME DECORS. Visit our showroom in Hosur, call us directly, or submit a request for mosquito nets and curtains installation.`}
+        keywords="contact best home decors, showroom address Hosur, telephone number home decor"
+      />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-3">
         <span className="section-heading">Contact Us</span>
         <h1 className="font-bold text-3xl sm:text-4xl text-accent-charcoal">Get In Touch</h1>

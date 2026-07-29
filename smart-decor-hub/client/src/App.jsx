@@ -1,10 +1,12 @@
 import React from "react";
 import { BrowserRouter, useLocation } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
+import { CartProvider } from "./context/CartContext";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import WhatsAppButton from "./components/WhatsAppButton";
 import CallNowButton from "./components/CallNowButton";
+import CartDrawer from "./components/CartDrawer";
 import AppRoutes from "./routes/AppRoutes";
 
 const AppLayout = () => {
@@ -26,6 +28,9 @@ const AppLayout = () => {
           <CallNowButton />
         </>
       )}
+
+      {/* Global Shopping Cart Panel */}
+      <CartDrawer />
     </div>
   );
 };
@@ -34,7 +39,9 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppLayout />
+        <CartProvider>
+          <AppLayout />
+        </CartProvider>
       </AuthProvider>
     </BrowserRouter>
   );
