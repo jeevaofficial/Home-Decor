@@ -93,7 +93,8 @@ const Quotes = () => {
                   <th className="p-5 font-semibold">Customer</th>
                   <th className="p-5 font-semibold">Phone Contact</th>
                   <th className="p-5 font-semibold">Desired Product</th>
-                  <th className="p-5 font-semibold">Budget</th>
+                  <th className="p-5 font-semibold">Measurements</th>
+                  <th className="p-5 font-semibold">Quoted Amount</th>
                   <th className="p-5 font-semibold">Status</th>
                   <th className="p-5 font-semibold text-right">Actions</th>
                 </tr>
@@ -106,8 +107,18 @@ const Quotes = () => {
                     </td>
                     <td className="p-5 font-semibold text-accent-charcoal text-sm">{q.customerName}</td>
                     <td className="p-5 text-gray-500 whitespace-nowrap">{q.phone}</td>
-                    <td className="p-5 text-gray-500">{q.product}</td>
-                    <td className="p-5 font-bold text-accent-charcoal">{formatPrice(q.amount)}</td>
+                    <td className="p-5 text-gray-500">
+                      <div>{q.product}</div>
+                      {q.notes && (
+                        <div className="text-[10px] text-gray-400 italic mt-0.5">{q.notes}</div>
+                      )}
+                    </td>
+                    <td className="p-5 text-gray-500 whitespace-nowrap">
+                      {q.width || q.height ? `${q.width || "?"} × ${q.height || "?"}` : "—"}
+                    </td>
+                    <td className="p-5 font-bold text-accent-charcoal">
+                      {q.amount > 0 ? formatPrice(q.amount) : "Pending quote"}
+                    </td>
                     <td className="p-5">
                       <span className={`px-2.5 py-1 rounded-full font-bold text-[9px] uppercase tracking-wide border ${
                         q.status === "Pending"
@@ -119,32 +130,34 @@ const Quotes = () => {
                         {q.status}
                       </span>
                     </td>
-                    <td className="p-5 text-right flex items-center justify-end gap-2 h-16">
-                      {q.status === "Pending" && (
-                        <>
-                          <button
-                            onClick={() => handleStatusChange(q._id, "Approved")}
-                            title="Approve Quote"
-                            className="p-2 text-emerald-500 hover:text-white bg-emerald-50 hover:bg-emerald-500 border border-emerald-100 rounded-xl transition-all"
-                          >
-                            <Check size={14} />
-                          </button>
-                          <button
-                            onClick={() => handleStatusChange(q._id, "Rejected")}
-                            title="Reject Quote"
-                            className="p-2 text-red-400 hover:text-white bg-red-50 hover:bg-red-500 border border-red-100 rounded-xl transition-all"
-                          >
-                            <X size={14} />
-                          </button>
-                        </>
-                      )}
-                      <button
-                        onClick={() => handleDelete(q._id)}
-                        title="Delete Quote Record"
-                        className="p-2 text-gray-400 hover:text-red-600 bg-gray-50 hover:bg-red-50 border border-gray-100 rounded-xl transition-colors"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                    <td className="p-5 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        {q.status === "Pending" && (
+                          <>
+                            <button
+                              onClick={() => handleStatusChange(q._id, "Approved")}
+                              title="Approve Quote"
+                              className="p-2 text-emerald-500 hover:text-white bg-emerald-50 hover:bg-emerald-500 border border-emerald-100 rounded-xl transition-all"
+                            >
+                              <Check size={14} />
+                            </button>
+                            <button
+                              onClick={() => handleStatusChange(q._id, "Rejected")}
+                              title="Reject Quote"
+                              className="p-2 text-red-400 hover:text-white bg-red-50 hover:bg-red-500 border border-red-100 rounded-xl transition-all"
+                            >
+                              <X size={14} />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          onClick={() => handleDelete(q._id)}
+                          title="Delete Quote Record"
+                          className="p-2 text-gray-400 hover:text-red-600 bg-gray-50 hover:bg-red-50 border border-gray-100 rounded-xl transition-colors"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

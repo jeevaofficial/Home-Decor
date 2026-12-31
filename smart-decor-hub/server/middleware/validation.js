@@ -182,7 +182,7 @@ const validateInquiry = (req, res, next) => {
 };
 
 const validateQuote = (req, res, next) => {
-  const { customerName, phone, product, amount } = req.body;
+  const { customerName, phone, email, product, width, height, notes, amount } = req.body;
   const errors = [];
 
   if (!customerName || customerName.trim() === "") {
@@ -193,11 +193,19 @@ const validateQuote = (req, res, next) => {
   } else if (!/^[0-9+\-\s()]{7,20}$/.test(phone.trim())) {
     errors.push("Enter a valid phone number.");
   }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    errors.push("Enter a valid email address.");
+  }
   if (!product || product.trim() === "") {
     errors.push("Product name/ID is required.");
   }
-  if (amount === undefined || isNaN(amount) || amount <= 0) {
-    errors.push("Quote amount must be a positive number.");
+  const hasMeasurements =
+    (width && String(width).trim() !== "") || (height && String(height).trim() !== "");
+  if (amount !== undefined && amount !== "" && (isNaN(amount) || Number(amount) < 0)) {
+    errors.push("Quote amount must be zero or a positive number.");
+  }
+  if (!hasMeasurements && (amount === undefined || amount === "" || Number(amount) <= 0)) {
+    errors.push("Provide either width/height measurements or an estimated budget.");
   }
 
   if (errors.length > 0) {
@@ -206,8 +214,12 @@ const validateQuote = (req, res, next) => {
 
   req.body.customerName = customerName.trim();
   req.body.phone = phone.trim();
+  req.body.email = email ? email.trim().toLowerCase() : "";
   req.body.product = product.trim();
-  req.body.amount = Number(amount);
+  req.body.width = width ? String(width).trim() : "";
+  req.body.height = height ? String(height).trim() : "";
+  req.body.notes = notes ? String(notes).trim() : "";
+  req.body.amount = amount === undefined || amount === "" ? 0 : Number(amount);
   next();
 };
 

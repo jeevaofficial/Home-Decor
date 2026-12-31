@@ -54,7 +54,7 @@ const Dashboard = () => {
       title: "Active Customers",
       value: stats?.totalCustomers || 0,
       icon: User,
-      link: "/admin/orders", // Linked to orders since they represent customers
+      link: "/admin/customers",
       color: "text-purple-600 bg-purple-50 border-purple-100",
     },
     {
@@ -63,6 +63,20 @@ const Dashboard = () => {
       icon: Package,
       link: "/admin/products",
       color: "text-amber-600 bg-amber-50 border-amber-100",
+    },
+    {
+      title: "Categories",
+      value: stats?.totalCategories || 0,
+      icon: Layers,
+      link: "/admin/categories",
+      color: "text-indigo-600 bg-indigo-50 border-indigo-100",
+    },
+    {
+      title: "Pending Orders",
+      value: stats?.pendingOrders || 0,
+      icon: ClipboardList,
+      link: "/admin/orders",
+      color: "text-rose-600 bg-rose-50 border-rose-100",
     },
   ];
 
@@ -83,7 +97,7 @@ const Dashboard = () => {
       )}
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {summaryCards.map((card) => {
           const Icon = card.icon;
           return (
@@ -202,7 +216,7 @@ const Dashboard = () => {
                         #{o._id.toString().slice(-8).toUpperCase()}
                       </td>
                       <td className="py-2.5 font-medium text-gray-500">
-                        {o.shippingAddress.name}
+                        {o.shippingAddress?.name || o.user?.name || "Customer"}
                       </td>
                       <td className="py-2.5 font-black text-accent-charcoal">
                         {formatPrice(o.totalAmount)}
@@ -254,6 +268,49 @@ const Dashboard = () => {
             )}
           </div>
         </div>
+      </div>
+
+      {/* Recent Inquiries */}
+      <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-4">
+        <div className="flex justify-between items-center border-b border-gray-50 pb-3">
+          <h3 className="font-bold text-sm text-accent-charcoal flex items-center gap-2">
+            <ClipboardList size={16} className="text-primary-700" />
+            Recent Inquiries
+          </h3>
+          <Link to="/admin/inquiries" className="text-xs font-semibold text-primary-700 flex items-center gap-1">
+            View All <ArrowRight size={14} />
+          </Link>
+        </div>
+        {stats?.recentInquiries?.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="text-gray-400 uppercase font-bold tracking-wider border-b border-gray-50">
+                  <th className="pb-2">Customer</th>
+                  <th className="pb-2">Product / Subject</th>
+                  <th className="pb-2">Phone</th>
+                  <th className="pb-2">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {stats.recentInquiries.map((inq) => (
+                  <tr key={inq._id || inq.id}>
+                    <td className="py-2.5 font-bold text-accent-charcoal">{inq.name}</td>
+                    <td className="py-2.5 text-gray-500">{inq.product}</td>
+                    <td className="py-2.5 text-gray-500">{inq.phone}</td>
+                    <td className="py-2.5">
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wide border bg-primary-50 text-primary-700 border-primary-100">
+                        {inq.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-gray-400 text-xs text-center py-6">No customer inquiries yet.</p>
+        )}
       </div>
     </div>
   );

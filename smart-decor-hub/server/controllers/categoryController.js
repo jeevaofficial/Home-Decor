@@ -1,7 +1,8 @@
-const Category = require("../models/Category");
-const Product = require("../models/Product");
+const { prisma } = require("../config/prisma");
+const { isValidUuid, serializeCategory } = require("../utils/serializers");
+const { publicCache } = require("../utils/simpleCache");
 
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const CATEGORIES_CACHE_KEY = "categories:all";
 
 // Generate clean URL slug from text
 const slugify = (text) => {
@@ -9,9 +10,9 @@ const slugify = (text) => {
     .toString()
     .toLowerCase()
     .trim()
-    .replace(/\s+/g, "-") // Replace spaces with -
-    .replace(/[^\w\-]+/g, "") // Remove all non-word chars
-    .replace(/\-\-+/g, "-"); // Replace multiple - with single -
+    .replace(/\s+/g, "-")
+    .replace(/[^\w-]+/g, "")
+    .replace(/--+/g, "-");
 };
 
 // @desc    Create a new category
@@ -20,26 +21,36 @@ const slugify = (text) => {
 const createCategory = async (req, res, next) => {
   try {
     const { name, description, image } = req.body;
-
     const trimmedName = name.trim();
-    const categoryExists = await Category.findOne({
-      name: { $regex: `^${escapeRegExp(trimmedName)}$`, $options: "i" },
+    const slug = slugify(trimmedName);
+
+    const categoryExists = await prisma.category.findFirst({
+      where: {
+        OR: [
+          { name: { equals: trimmedName, mode: "insensitive" } },
+          { slug },
+        ],
+      },
+      select: { id: true },
     });
+
     if (categoryExists) {
       return res.status(400).json({
         message: "Category already exists with this name",
       });
     }
 
-    const slug = slugify(trimmedName);
-    const category = await Category.create({
-      name: trimmedName,
-      slug,
-      description: description || "",
-      image: image || "",
+    const category = await prisma.category.create({
+      data: {
+        name: trimmedName,
+        slug,
+        description: description || "",
+        image: image || "",
+      },
     });
 
-    res.status(201).json(category);
+    publicCache.clearByPrefix("categories:");
+    return res.status(201).json(serializeCategory(category));
   } catch (error) {
     next(error);
   }
@@ -50,8 +61,27 @@ const createCategory = async (req, res, next) => {
 // @access  Public
 const getCategories = async (req, res, next) => {
   try {
-    const categories = await Category.find().sort({ name: 1 });
-    res.json(categories);
+    const cached = publicCache.get(CATEGORIES_CACHE_KEY);
+    if (cached) {
+      res.setHeader("X-Cache", "HIT");
+      res.setHeader("Cache-Control", "public, max-age=60");
+      return res.json(cached);
+    }
+
+    const categories = await prisma.category.findMany({
+      orderBy: { name: "asc" },
+      include: {
+        _count: {
+          select: { products: true },
+        },
+      },
+    });
+
+    const serialized = categories.map(serializeCategory);
+    publicCache.set(CATEGORIES_CACHE_KEY, serialized, 60000);
+    res.setHeader("X-Cache", "MISS");
+    res.setHeader("Cache-Control", "public, max-age=60");
+    return res.json(serialized);
   } catch (error) {
     next(error);
   }
@@ -62,13 +92,22 @@ const getCategories = async (req, res, next) => {
 // @access  Public
 const getCategoryBySlug = async (req, res, next) => {
   try {
-    const category = await Category.findOne({ slug: req.params.slug });
+    const category = await prisma.category.findUnique({
+      where: { slug: req.params.slug },
+      include: {
+        _count: {
+          select: { products: true },
+        },
+      },
+    });
+
     if (!category) {
       return res.status(404).json({
         message: "Category not found",
       });
     }
-    res.json(category);
+
+    return res.json(serializeCategory(category));
   } catch (error) {
     next(error);
   }
@@ -79,7 +118,13 @@ const getCategoryBySlug = async (req, res, next) => {
 // @access  Private/Admin
 const updateCategory = async (req, res, next) => {
   try {
-    const category = await Category.findById(req.params.id);
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid category ID" });
+    }
+
+    const category = await prisma.category.findUnique({
+      where: { id: req.params.id },
+    });
     if (!category) {
       return res.status(404).json({
         message: "Category not found",
@@ -87,11 +132,21 @@ const updateCategory = async (req, res, next) => {
     }
 
     const { name, description, image } = req.body;
-    
-    if (name && name !== category.name) {
-      const existingCategory = await Category.findOne({
-        _id: { $ne: category._id },
-        name: { $regex: `^${escapeRegExp(name.trim())}$`, $options: "i" },
+    const data = {};
+
+    if (name && name.trim() !== category.name) {
+      const trimmedName = name.trim();
+      const newSlug = slugify(trimmedName);
+
+      const existingCategory = await prisma.category.findFirst({
+        where: {
+          NOT: { id: category.id },
+          OR: [
+            { name: { equals: trimmedName, mode: "insensitive" } },
+            { slug: newSlug },
+          ],
+        },
+        select: { id: true },
       });
 
       if (existingCategory) {
@@ -100,15 +155,20 @@ const updateCategory = async (req, res, next) => {
         });
       }
 
-      category.name = name.trim();
-      category.slug = slugify(name);
+      data.name = trimmedName;
+      data.slug = newSlug;
     }
-    
-    if (description !== undefined) category.description = description;
-    if (image !== undefined) category.image = image;
 
-    const updatedCategory = await category.save();
-    res.json(updatedCategory);
+    if (description !== undefined) data.description = description;
+    if (image !== undefined) data.image = image;
+
+    const updatedCategory = await prisma.category.update({
+      where: { id: category.id },
+      data,
+    });
+
+    publicCache.clearByPrefix("categories:");
+    return res.json(serializeCategory(updatedCategory));
   } catch (error) {
     next(error);
   }
@@ -119,22 +179,33 @@ const updateCategory = async (req, res, next) => {
 // @access  Private/Admin
 const deleteCategory = async (req, res, next) => {
   try {
-    const category = await Category.findById(req.params.id);
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid category ID" });
+    }
+
+    const category = await prisma.category.findUnique({
+      where: { id: req.params.id },
+      select: { id: true },
+    });
     if (!category) {
       return res.status(404).json({
         message: "Category not found",
       });
     }
 
-    const attachedProduct = await Product.findOne({ category: category.name });
+    const attachedProduct = await prisma.product.findFirst({
+      where: { categoryId: category.id },
+      select: { id: true },
+    });
     if (attachedProduct) {
       return res.status(400).json({
         message: "Cannot delete a category that still has products attached.",
       });
     }
 
-    await category.deleteOne();
-    res.json({ message: "Category deleted successfully" });
+    await prisma.category.delete({ where: { id: category.id } });
+    publicCache.clearByPrefix("categories:");
+    return res.json({ message: "Category deleted successfully" });
   } catch (error) {
     next(error);
   }

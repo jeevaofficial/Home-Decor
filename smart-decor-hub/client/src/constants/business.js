@@ -33,7 +33,7 @@ export const BUSINESS = {
     sunday: "Sunday: By Appointment",
   },
   social: {
-    instagram: "https://instagram.com/besthomedecors",
+    instagram: "https://instagram.com/hosur_best_home_decors",
     facebook: "https://facebook.com/besthomedecors",
     whatsapp: "https://wa.me/917810077097",
   },

@@ -16,6 +16,11 @@ build/
 server/uploads/*
 !server/uploads/.gitkeep
 
+# Logs and backups
+*.log
+*.backup
+server/logs/
+
 # System files
 .DS_Store
 Thumbs.db

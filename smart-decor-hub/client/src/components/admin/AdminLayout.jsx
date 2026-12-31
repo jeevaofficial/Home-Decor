@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import AdminNotificationBell from "./AdminNotificationBell";
 import {
   LayoutDashboard,
   Package,
@@ -12,6 +13,8 @@ import {
   Menu,
   X,
   Truck,
+  Users,
+  Tag,
 } from "lucide-react";
 
 const AdminLayout = () => {
@@ -29,6 +32,8 @@ const AdminLayout = () => {
     { name: "Products", path: "/admin/products", icon: Package },
     { name: "Categories", path: "/admin/categories", icon: Layers },
     { name: "Orders", path: "/admin/orders", icon: Truck },
+    { name: "Offers", path: "/admin/offers", icon: Tag },
+    { name: "Customers", path: "/admin/customers", icon: Users },
     { name: "Inquiries", path: "/admin/inquiries", icon: Inbox },
     { name: "Quotes", path: "/admin/quotes", icon: FileText },
   ];
@@ -116,18 +121,29 @@ const AdminLayout = () => {
       )}
 
       {/* Main Content */}
-      <div className="flex-1 lg:ml-64">
-        <header className="lg:hidden sticky top-0 z-20 bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="p-2 text-accent-charcoal hover:bg-gray-100 rounded-lg"
-          >
-            <Menu size={22} />
-          </button>
-          <span className="font-bold text-sm text-accent-charcoal">Admin Panel</span>
-          <div className="w-10" />
+      <div className="flex-1 lg:ml-64 flex flex-col min-h-screen">
+        <header className="sticky top-0 z-20 bg-white border-b border-gray-100 px-4 sm:px-8 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 text-accent-charcoal hover:bg-gray-100 rounded-lg"
+            >
+              <Menu size={22} />
+            </button>
+            <span className="font-bold text-sm text-accent-charcoal">
+              Admin Panel
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <AdminNotificationBell />
+            {user?.name && (
+              <span className="hidden sm:inline text-xs font-semibold text-gray-500">
+                {user.name}
+              </span>
+            )}
+          </div>
         </header>
-        <main className="min-h-screen">
+        <main className="flex-1">
           <Outlet />
         </main>
       </div>

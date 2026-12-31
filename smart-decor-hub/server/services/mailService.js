@@ -2,6 +2,14 @@ const nodemailer = require("nodemailer");
 const fs = require("fs");
 const path = require("path");
 
+const escapeHtml = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
 // Configure SMTP transport if variables exist
 const hasSMTPConfig =
   process.env.SMTP_HOST &&
@@ -40,30 +48,32 @@ const logEmailMock = (to, subject, htmlBody) => {
 
 // Send Order Confirmation Email
 const sendOrderConfirmation = async (email, order) => {
-  const subject = `Order Confirmed - #${order._id} | BEST HOME DECORS`;
+  const orderRef = escapeHtml(order._id || order.id);
+  const shipping = order.shippingAddress || {};
+  const subject = `Order Confirmed - #${order._id || order.id} | BEST HOME DECORS`;
   
   let itemsList = "";
-  order.items.forEach((item) => {
-    itemsList += `<li><strong>${item.name}</strong> x ${item.quantity} - Rs. ${item.price} each</li>`;
+  (order.items || []).forEach((item) => {
+    itemsList += `<li><strong>${escapeHtml(item.name)}</strong> x ${escapeHtml(item.quantity)} - Rs. ${escapeHtml(item.price)} each</li>`;
   });
 
   const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px border #f0f0f0;">
-      <h2 style="color: #9A3412;">Thank you for your order!</h2>
-      <p>Hi ${order.shippingAddress.name},</p>
-      <p>We are excited to let you know that your order <strong>#${order._id}</strong> has been confirmed and is being processed.</p>
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #f0f0f0;">
+      <h2 style="color: #991B1B;">Thank you for your order!</h2>
+      <p>Hi ${escapeHtml(shipping.name || "Customer")},</p>
+      <p>We are excited to let you know that your order <strong>#${orderRef}</strong> has been confirmed and is being processed.</p>
       
       <h3>Order Summary:</h3>
       <ul>
         ${itemsList}
       </ul>
-      <p><strong>Total Amount Paid:</strong> Rs. ${order.totalAmount}</p>
+      <p><strong>Total Amount Paid:</strong> Rs. ${escapeHtml(order.totalAmount)}</p>
 
       <h3>Shipping Address:</h3>
       <p>
-        ${order.shippingAddress.address},<br/>
-        ${order.shippingAddress.city}, ${order.shippingAddress.state} - ${order.shippingAddress.pincode}<br/>
-        Phone: ${order.shippingAddress.phone}
+        ${escapeHtml(shipping.address)},<br/>
+        ${escapeHtml(shipping.city)}, ${escapeHtml(shipping.state)} - ${escapeHtml(shipping.pincode)}<br/>
+        Phone: ${escapeHtml(shipping.phone)}
       </p>
 
       <p>You can track the status of your order directly from your profile's Order History page on our portal.</p>
@@ -93,17 +103,19 @@ const sendOrderConfirmation = async (email, order) => {
 
 // Send Order Status Update Email (Fulfillment)
 const sendOrderStatusUpdate = async (email, order) => {
-  const subject = `Order Status Updated: ${order.status} - #${order._id}`;
+  const orderRef = escapeHtml(order._id || order.id);
+  const shipping = order.shippingAddress || {};
+  const subject = `Order Status Updated: ${order.status} - #${order._id || order.id}`;
   
   const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px border #f0f0f0;">
-      <h2 style="color: #9A3412;">Order Update</h2>
-      <p>Hi ${order.shippingAddress.name},</p>
-      <p>The status of your order <strong>#${order._id}</strong> has been updated to <strong>${order.status}</strong>.</p>
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #f0f0f0;">
+      <h2 style="color: #991B1B;">Order Update</h2>
+      <p>Hi ${escapeHtml(shipping.name || "Customer")},</p>
+      <p>The status of your order <strong>#${orderRef}</strong> has been updated to <strong>${escapeHtml(order.status)}</strong>.</p>
       
       ${
         order.status === "Shipped" && order.trackingNumber
-          ? `<p>Your order has been shipped via <strong>${order.carrier || "Courier"}</strong>. <br/>Tracking Number: <strong>${order.trackingNumber}</strong></p>`
+          ? `<p>Your order has been shipped via <strong>${escapeHtml(order.carrier || "Courier")}</strong>. <br/>Tracking Number: <strong>${escapeHtml(order.trackingNumber)}</strong></p>`
           : ""
       }
       
@@ -139,6 +151,7 @@ const sendOrderStatusUpdate = async (email, order) => {
 };
 
 module.exports = {
+  escapeHtml,
   sendOrderConfirmation,
   sendOrderStatusUpdate,
 };

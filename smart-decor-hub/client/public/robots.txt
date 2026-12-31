@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin/
 Disallow: /orders
 
-Sitemap: https://best-home-decors.vercel.app/sitemap.xml
+Sitemap: https://best-home-decors-web-eta.vercel.app/sitemap.xml

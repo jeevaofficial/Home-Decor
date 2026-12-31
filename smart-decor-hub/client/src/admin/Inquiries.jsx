@@ -35,7 +35,7 @@ const Inquiries = () => {
       const prodData = await productService.getInquiries();
       setInquiries(prodData);
     } catch (err) {
-      setError("Failed to update inquiry status.");
+      setError(err.response?.data?.message || "Failed to update inquiry status.");
     }
   };
 
@@ -49,7 +49,7 @@ const Inquiries = () => {
       const prodData = await productService.getInquiries();
       setInquiries(prodData);
     } catch (err) {
-      setError("Failed to delete inquiry.");
+      setError(err.response?.data?.message || "Failed to delete inquiry.");
     }
   };
 

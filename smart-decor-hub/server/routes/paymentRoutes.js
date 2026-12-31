@@ -2,6 +2,7 @@ const express = require("express");
 const { protect, admin } = require("../middleware/authMiddleware");
 const {
   createOrder,
+  retryOrderPayment,
   verifySignature,
   handleWebhook,
   getPaymentHistory,
@@ -17,6 +18,7 @@ router.post("/webhook", handleWebhook);
 router.use(protect);
 
 router.post("/order", createOrder);
+router.post("/retry/:orderId", retryOrderPayment);
 router.post("/verify", verifySignature);
 router.get("/history", getPaymentHistory);
 

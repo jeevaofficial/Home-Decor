@@ -425,12 +425,15 @@ const CartDrawer = () => {
               {/* Actions */}
               <div className="space-y-2 pt-2">
                 <button
-                  onClick={handleOnlinePayment}
-                  disabled={isPaying}
-                  className="w-full bg-accent-charcoal hover:bg-gray-800 text-white py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-md hover:shadow-lg transition-all font-bold text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  type="button"
+                  onClick={() => {
+                    closeCart();
+                    navigate("/checkout");
+                  }}
+                  className="w-full bg-primary-700 hover:bg-primary-800 text-white py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-md hover:shadow-lg transition-all font-bold text-sm"
                 >
                   <CreditCard size={15} />
-                  {isPaying ? "Processing..." : "Pay Securely Online"}
+                  Proceed to Checkout
                 </button>
                 <a
                   href={generateWhatsAppMessage()}

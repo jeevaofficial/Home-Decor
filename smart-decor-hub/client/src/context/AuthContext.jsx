@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect, useContext } from "react";
 import authService from "../services/authService";
+import { isAdminUser } from "../utils/isAdminUser";
 
 const AuthContext = createContext(null);
 
@@ -46,7 +47,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
-  const isAdmin = user && user.role !== "user"; // since default is admin or if specifically designated
+  const isAdmin = isAdminUser(user);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, register, logout, isAdmin }}>

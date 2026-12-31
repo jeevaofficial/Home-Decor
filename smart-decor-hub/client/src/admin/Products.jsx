@@ -274,6 +274,13 @@ const Products = () => {
             </div>
 
             <form onSubmit={handleSubmit} className="overflow-y-auto pr-2 space-y-4 max-h-[65vh]">
+              {error && (
+                <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-xl flex items-center gap-2">
+                  <AlertCircle size={16} className="flex-shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
               {/* Row 1 */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
@@ -296,7 +303,7 @@ const Products = () => {
                     required
                     value={formData.category}
                     onChange={handleInputChange}
-                    className="w-full bg-accent-cream border border-gray-100 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none"
                   >
                     <option value="">Select Category</option>
                     {categories.map((c) => (
@@ -305,6 +312,11 @@ const Products = () => {
                       </option>
                     ))}
                   </select>
+                  {categories.length === 0 && (
+                    <p className="text-[10px] text-amber-700">
+                      No categories yet — create one in Categories first.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -580,7 +592,14 @@ const Products = () => {
                       </div>
                     </td>
                     <td className="p-5 font-medium text-accent-charcoal">
-                      <div className="text-sm font-semibold">{p.name}</div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold">{p.name}</span>
+                        {(p.sku || "").toUpperCase().startsWith("SAMPLE-") && (
+                          <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                            Sample
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[10px] text-gray-400 mt-0.5 uppercase tracking-wide">SKU: {p.sku || "N/A"}</div>
                     </td>
                     <td className="p-5 text-gray-500">{p.brand || "BEST HOME DECORS"}</td>
@@ -611,19 +630,23 @@ const Products = () => {
                         {p.status || "Active"}
                       </span>
                     </td>
-                    <td className="p-5 text-right flex items-center justify-end gap-2.5 h-20">
-                      <button
-                        onClick={() => handleEdit(p)}
-                        className="p-2 text-gray-400 hover:text-primary-600 bg-gray-50 hover:bg-primary-50 border border-gray-100 hover:border-primary-100 rounded-xl transition-colors"
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(p._id)}
-                        className="p-2 text-gray-400 hover:text-red-600 bg-gray-50 hover:bg-red-50 border border-gray-100 hover:border-red-100 rounded-xl transition-colors"
-                      >
-                        <Trash2 size={15} />
-                      </button>
+                    <td className="p-5 text-right">
+                      <div className="flex items-center justify-end gap-2.5">
+                        <button
+                          onClick={() => handleEdit(p)}
+                          title="Edit Product"
+                          className="p-2 text-gray-400 hover:text-primary-600 bg-gray-50 hover:bg-primary-50 border border-gray-100 hover:border-primary-100 rounded-xl transition-colors"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(p._id)}
+                          title="Delete Product"
+                          className="p-2 text-gray-400 hover:text-red-600 bg-gray-50 hover:bg-red-50 border border-gray-100 hover:border-red-100 rounded-xl transition-colors"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

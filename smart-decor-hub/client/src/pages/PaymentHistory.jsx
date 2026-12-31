@@ -65,7 +65,7 @@ const PaymentHistory = () => {
     });
   };
 
-  // Retry payment action
+  // Retry payment safely via backend without creating duplicate orders
   const handleRetryPayment = async (order) => {
     const resScript = await loadRazorpayScript();
     if (!resScript) {
@@ -74,15 +74,16 @@ const PaymentHistory = () => {
     }
 
     try {
-      // Find Razorpay details (order details are linked on order record)
+      const retryRes = await API.post(`/payment/retry/${order._id}`);
+      const { orderId, amount, currency } = retryRes.data;
+
       const options = {
         key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_placeholder_key",
-        amount: order.totalAmount * 100, // in paisa
-        currency: "INR",
+        amount,
+        currency,
         name: "BEST HOME DECORS",
-        description: "Retry Purchase Checkout",
-        image: "https://images.unsplash.com/photo-1629851179768-3069b165b4ec?w=100&q=80",
-        order_id: order.payment?.razorpayOrderId || order.payment, // Try finding order ID
+        description: "Retry Order Payment",
+        order_id: orderId,
         handler: async function (response) {
           try {
             await API.post("/payment/verify", {
@@ -98,14 +99,14 @@ const PaymentHistory = () => {
           }
         },
         theme: {
-          color: "#9A3412",
+          color: "#991B1B",
         },
       };
 
       const rzp = new window.Razorpay(options);
       rzp.open();
     } catch (err) {
-      alert("Failed to re-initialize checkout.");
+      alert(err.response?.data?.message || "Failed to re-initialize checkout.");
     }
   };
 
@@ -187,6 +188,18 @@ const PaymentHistory = () => {
                       }`}
                     >
                       {order.status}
+                    </span>
+
+                    <span
+                      className={`px-3 py-1 rounded-full font-bold text-[10px] uppercase tracking-wide border ${
+                        order.payment?.status === "Captured"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+                          : order.payment?.status === "Failed"
+                          ? "bg-red-50 text-red-700 border-red-100"
+                          : "bg-gray-50 text-gray-600 border-gray-200"
+                      }`}
+                    >
+                      Payment: {order.payment?.status === "Captured" ? "Paid" : order.payment?.status || "Pending"}
                     </span>
 
                     {/* PDF Invoice Button */}

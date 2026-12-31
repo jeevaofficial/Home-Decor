@@ -1,20 +1,34 @@
-const Quote = require("../models/Quote");
+const { prisma } = require("../config/prisma");
+const { notifyNewQuote } = require("../services/notificationService");
+const { isValidUuid, serializeQuote } = require("../utils/serializers");
 
-// @desc    Create a new quote request
+// @desc    Create a new quote request (supports custom measurements without assuming price)
 // @route   POST /api/quotes
 // @access  Public
 const createQuote = async (req, res, next) => {
   try {
-    const { customerName, phone, product, amount } = req.body;
+    const { customerName, phone, email, product, width, height, notes, amount } =
+      req.body;
 
-    const quote = await Quote.create({
-      customerName,
-      phone,
-      product,
-      amount,
+    const quote = await prisma.$transaction(async (tx) => {
+      const created = await tx.quote.create({
+        data: {
+          customerName,
+          phone,
+          email: email || "",
+          product,
+          width: width || "",
+          height: height || "",
+          notes: notes || "",
+          amount: amount !== undefined && Number(amount) > 0 ? Number(amount) : 0,
+        },
+      });
+
+      await notifyNewQuote(tx, created);
+      return created;
     });
 
-    res.status(201).json(quote);
+    return res.status(201).json(serializeQuote(quote));
   } catch (error) {
     next(error);
   }
@@ -25,8 +39,10 @@ const createQuote = async (req, res, next) => {
 // @access  Private/Admin
 const getQuotes = async (req, res, next) => {
   try {
-    const quotes = await Quote.find().sort({ createdAt: -1 });
-    res.json(quotes);
+    const quotes = await prisma.quote.findMany({
+      orderBy: { createdAt: "desc" },
+    });
+    return res.json(quotes.map(serializeQuote));
   } catch (error) {
     next(error);
   }
@@ -37,41 +53,58 @@ const getQuotes = async (req, res, next) => {
 // @access  Private/Admin
 const getQuoteById = async (req, res, next) => {
   try {
-    const quote = await Quote.findById(req.params.id);
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid quote ID" });
+    }
+
+    const quote = await prisma.quote.findUnique({
+      where: { id: req.params.id },
+    });
     if (!quote) {
       return res.status(404).json({
         message: "Quote request not found",
       });
     }
-    res.json(quote);
+    return res.json(serializeQuote(quote));
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Update quote status
+// @desc    Update quote status (and optional admin-confirmed final amount)
 // @route   PUT /api/quotes/:id
 // @access  Private/Admin
 const updateQuoteStatus = async (req, res, next) => {
   try {
-    const quote = await Quote.findById(req.params.id);
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid quote ID" });
+    }
+
+    const quote = await prisma.quote.findUnique({
+      where: { id: req.params.id },
+      select: { id: true },
+    });
     if (!quote) {
       return res.status(404).json({
         message: "Quote request not found",
       });
     }
 
-    const { status } = req.body;
-    if (!status) {
-      return res.status(400).json({
-        message: "Status value is required",
-      });
+    const { status, amount } = req.body;
+    const data = { status };
+    if (amount !== undefined && amount !== "" && !Number.isNaN(Number(amount))) {
+      if (Number(amount) < 0) {
+        return res.status(400).json({ message: "Amount cannot be negative" });
+      }
+      data.amount = Number(amount);
     }
 
-    quote.status = status;
-    const updatedQuote = await quote.save();
+    const updatedQuote = await prisma.quote.update({
+      where: { id: req.params.id },
+      data,
+    });
 
-    res.json(updatedQuote);
+    return res.json(serializeQuote(updatedQuote));
   } catch (error) {
     next(error);
   }
@@ -82,15 +115,22 @@ const updateQuoteStatus = async (req, res, next) => {
 // @access  Private/Admin
 const deleteQuote = async (req, res, next) => {
   try {
-    const quote = await Quote.findById(req.params.id);
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid quote ID" });
+    }
+
+    const quote = await prisma.quote.findUnique({
+      where: { id: req.params.id },
+      select: { id: true },
+    });
     if (!quote) {
       return res.status(404).json({
         message: "Quote request not found",
       });
     }
 
-    await quote.deleteOne();
-    res.json({ message: "Quote request deleted successfully" });
+    await prisma.quote.delete({ where: { id: req.params.id } });
+    return res.json({ message: "Quote request deleted successfully" });
   } catch (error) {
     next(error);
   }

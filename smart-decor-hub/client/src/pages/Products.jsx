@@ -17,10 +17,17 @@ const Products = () => {
   // Search/Filter states
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedType, setSelectedType] = useState("All");
   const [sortBy, setSortBy] = useState("newest");
   const [maxPrice, setMaxPrice] = useState(150000);
   const [priceLimit] = useState(150000);
   const [recommendations, setRecommendations] = useState([]);
+
+  const PRODUCT_TYPES_BY_CATEGORY = {
+    "Mosquito Nets": ["Pleated", "Sliding", "Roller", "Magnetic"],
+    Curtains: ["Blackout", "Sheer", "Eyelet", "Double Layer"],
+    Blinds: ["Roller", "Zebra", "Venetian", "Vertical", "Bamboo", "PVC Panel"],
+  };
 
   // Autocomplete states
   const [suggestions, setSuggestions] = useState({ products: [], categories: [] });
@@ -75,32 +82,39 @@ const Products = () => {
   }, [searchParams]);
 
   const loadData = async () => {
+    const reqId = (loadData._reqId = (loadData._reqId || 0) + 1);
     setLoading(true);
     try {
+      const effectiveSearch =
+        selectedType !== "All"
+          ? `${selectedType} ${searchQuery}`.trim()
+          : searchQuery.trim();
       const params = {
         page,
         limit: 9,
         sortBy,
         category: selectedCategory !== "All" ? selectedCategory : undefined,
-        search: searchQuery.trim() || undefined,
-        priceMax: maxPrice,
+        search: effectiveSearch || undefined,
+        priceMax: maxPrice < priceLimit ? maxPrice : undefined,
         status: "Active",
       };
       const response = await productService.getProducts(params);
+      if (reqId !== loadData._reqId) return; // Discard stale out-of-order responses
       setProducts(response.products || []);
       setTotalPages(response.totalPages || 1);
       setTotalProducts(response.totalProducts || 0);
     } catch (error) {
+      if (reqId !== loadData._reqId) return;
       console.error("Error loading products:", error);
     } finally {
-      setLoading(false);
+      if (reqId === loadData._reqId) setLoading(false);
     }
   };
 
-  // Reload when filters change
+  // Reload when filters change (including debounced search query)
   useEffect(() => {
     loadData();
-  }, [page, selectedCategory, sortBy, maxPrice]);
+  }, [page, selectedCategory, selectedType, sortBy, maxPrice, debouncedQuery]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -110,6 +124,7 @@ const Products = () => {
 
   const handleCategoryChange = (categoryName) => {
     setSelectedCategory(categoryName);
+    setSelectedType("All");
     setPage(1);
     if (categoryName === "All") searchParams.delete("category");
     else searchParams.set("category", categoryName);
@@ -119,6 +134,7 @@ const Products = () => {
   const clearFilters = () => {
     setSearchQuery("");
     setSelectedCategory("All");
+    setSelectedType("All");
     setSortBy("newest");
     setMaxPrice(priceLimit);
     setPage(1);
@@ -148,6 +164,75 @@ const Products = () => {
           Browse our complete range of home decor products. Filter by category to find the perfect
           solution for your home or office.
         </p>
+
+        {/* Prominent Category Tabs */}
+        <div className="flex flex-wrap gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => handleCategoryChange("All")}
+            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-all ${
+              selectedCategory === "All"
+                ? "bg-primary-700 text-white border-primary-700 shadow-sm"
+                : "bg-white text-gray-600 border-gray-200 hover:border-primary-300 hover:text-primary-700"
+            }`}
+          >
+            All Categories
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat._id}
+              type="button"
+              onClick={() => handleCategoryChange(cat.name)}
+              className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-all ${
+                selectedCategory.toLowerCase() === cat.name.toLowerCase()
+                  ? "bg-primary-700 text-white border-primary-700 shadow-sm"
+                  : "bg-white text-gray-600 border-gray-200 hover:border-primary-300 hover:text-primary-700"
+              }`}
+            >
+              {cat.name}
+            </button>
+          ))}
+        </div>
+
+        {/* Product-type chips for selected category */}
+        {PRODUCT_TYPES_BY_CATEGORY[selectedCategory] && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mr-1">
+              Type:
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedType("All");
+                setPage(1);
+              }}
+              className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                selectedType === "All"
+                  ? "bg-accent-charcoal text-white border-accent-charcoal"
+                  : "bg-gray-50 text-gray-600 border-gray-200 hover:border-gray-400"
+              }`}
+            >
+              All
+            </button>
+            {PRODUCT_TYPES_BY_CATEGORY[selectedCategory].map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => {
+                  setSelectedType(type);
+                  setPage(1);
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                  selectedType === type
+                    ? "bg-accent-charcoal text-white border-accent-charcoal"
+                    : "bg-gray-50 text-gray-600 border-gray-200 hover:border-gray-400"
+                }`}
+              >
+                {type}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
@@ -290,7 +375,8 @@ const Products = () => {
         <main className="lg:col-span-3 space-y-6">
           <div className="flex flex-col sm:flex-row justify-between items-center bg-white border border-gray-100 p-4 rounded-2xl shadow-sm gap-3">
             <span className="text-sm text-gray-500">
-              Showing <strong className="text-accent-charcoal">{totalProducts}</strong> products
+              Showing <strong className="text-accent-charcoal">{totalProducts}</strong>{" "}
+              {totalProducts === 1 ? "product" : "products"}
             </span>
             <div className="flex items-center gap-2">
               <ArrowUpDown size={16} className="text-gray-400" />
@@ -365,9 +451,15 @@ const Products = () => {
                   <Search size={26} />
                 </div>
                 <div>
-                  <h3 className="font-bold text-lg text-accent-charcoal">No Matching Results</h3>
+                  <h3 className="font-bold text-lg text-accent-charcoal">
+                    {searchQuery || selectedCategory !== "All" || maxPrice < priceLimit
+                      ? "No Matching Results"
+                      : "No Products Listed Yet"}
+                  </h3>
                   <p className="text-gray-400 text-xs mt-1 max-w-sm mx-auto">
-                    We couldn't find any products matching "{searchQuery}". Try editing the text or resetting filters.
+                    {searchQuery || selectedCategory !== "All" || maxPrice < priceLimit
+                      ? `We couldn't find any active products matching your current filters${searchQuery ? ` ("${searchQuery}")` : ""}. Try adjusting or clearing filters.`
+                      : "Our catalog is currently being updated. Products added from the Admin Panel will appear here automatically. You can also request a custom quote."}
                   </p>
                 </div>
                 <div className="flex justify-center gap-3">

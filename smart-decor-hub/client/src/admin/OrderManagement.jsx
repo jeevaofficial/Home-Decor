@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import API from "../services/api";
 import Loader from "../components/Loader";
 import { formatPrice } from "../utils/formatPrice";
-import { Search, Eye, Filter, Calendar, Send, Save, MessageSquare, Truck, CheckCircle2, User } from "lucide-react";
+import { Search, Eye, Filter, Calendar, Send, Save, MessageSquare, Truck, CheckCircle2, User, FileText } from "lucide-react";
 
 const OrderManagement = () => {
   const [orders, setOrders] = useState([]);
@@ -12,6 +13,7 @@ const OrderManagement = () => {
   const [statusFilter, setStatusFilter] = useState("All");
 
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [updating, setUpdating] = useState(false);
   const [editStatus, setEditStatus] = useState("");
   const [editCarrier, setEditCarrier] = useState("");
@@ -33,6 +35,20 @@ const OrderManagement = () => {
     document.title = "Order Management Panel | Admin";
     loadOrders();
   }, []);
+
+  useEffect(() => {
+    const targetOrderId = searchParams.get("orderId");
+    if (targetOrderId && orders.length > 0) {
+      const match = orders.find(
+        (o) => o._id === targetOrderId || o.id === targetOrderId
+      );
+      if (match) {
+        openOrderModal(match);
+        searchParams.delete("orderId");
+        setSearchParams(searchParams, { replace: true });
+      }
+    }
+  }, [searchParams, orders]);
 
   const openOrderModal = (order) => {
     setSelectedOrder(order);
@@ -68,10 +84,28 @@ const OrderManagement = () => {
     }
   };
 
+  const handleDownloadInvoice = async (orderId) => {
+    try {
+      const response = await API.get(`/orders/${orderId}/invoice`, {
+        responseType: "blob",
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `invoice_${orderId.slice(-6).toUpperCase()}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      alert("Failed to download invoice PDF.");
+    }
+  };
+
   // WhatsApp Alert Generator helper
   const getWhatsAppAlertLink = (order, type) => {
-    const name = order.shippingAddress.name;
-    const phone = order.shippingAddress.phone;
+    const name = order.shippingAddress?.name || order.user?.name || "Customer";
+    const phone = order.shippingAddress?.phone || "";
     const id = order._id.toString().slice(-8).toUpperCase();
     const total = formatPrice(order.totalAmount);
     
@@ -100,10 +134,10 @@ const OrderManagement = () => {
     const matchesStatus = statusFilter === "All" || order.status === statusFilter;
     const searchString = search.toLowerCase();
     const matchesSearch =
-      order._id.toLowerCase().includes(searchString) ||
-      order.shippingAddress.name.toLowerCase().includes(searchString) ||
-      order.shippingAddress.phone.includes(searchString) ||
-      (order.user && order.user.name.toLowerCase().includes(searchString));
+      (order._id || "").toLowerCase().includes(searchString) ||
+      (order.shippingAddress?.name || "").toLowerCase().includes(searchString) ||
+      (order.shippingAddress?.phone || "").includes(searchString) ||
+      (order.user?.name || "").toLowerCase().includes(searchString);
     
     return matchesStatus && matchesSearch;
   });
@@ -111,7 +145,7 @@ const OrderManagement = () => {
   if (loading) return <Loader fullPage />;
 
   return (
-    <div className="space-y-6 font-sans">
+    <div className="p-4 sm:p-8 space-y-6 font-sans">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-xl font-bold text-accent-charcoal">Order Fulfillment</h1>
@@ -168,6 +202,7 @@ const OrderManagement = () => {
                   <th className="p-4">Date</th>
                   <th className="p-4">Customer</th>
                   <th className="p-4">Grand Total</th>
+                  <th className="p-4">Payment</th>
                   <th className="p-4">Status</th>
                   <th className="p-4 text-right">Actions</th>
                 </tr>
@@ -183,14 +218,29 @@ const OrderManagement = () => {
                     </td>
                     <td className="p-4">
                       <div className="font-semibold text-accent-charcoal">
-                        {order.shippingAddress.name}
+                        {order.shippingAddress?.name || order.user?.name || "Customer"}
                       </div>
                       <div className="text-[10px] text-gray-400 font-semibold">
-                        {order.shippingAddress.phone}
+                        {order.shippingAddress?.phone || "—"}
                       </div>
                     </td>
                     <td className="p-4 font-black text-accent-charcoal">
                       {formatPrice(order.totalAmount)}
+                    </td>
+                    <td className="p-4">
+                      <span
+                        className={`px-2 py-0.5 rounded-full font-bold text-[9px] uppercase tracking-wide border ${
+                          order.payment?.status === "Captured"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+                            : order.payment?.status === "Failed" || order.payment?.status === "Refunded"
+                            ? "bg-red-50 text-red-700 border-red-100"
+                            : "bg-gray-50 text-gray-600 border-gray-200"
+                        }`}
+                      >
+                        {order.payment?.status === "Captured"
+                          ? "Paid"
+                          : order.payment?.status || "Pending"}
+                      </span>
                     </td>
                     <td className="p-4">
                       <span
@@ -239,9 +289,18 @@ const OrderManagement = () => {
               <h3 className="font-bold text-lg text-accent-charcoal">
                 Fulfillment details: #{selectedOrder._id.toString().slice(-8).toUpperCase()}
               </h3>
-              <button onClick={closeOrderModal} className="text-gray-400 hover:text-gray-600 text-sm font-bold">
-                Close
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleDownloadInvoice(selectedOrder._id)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-primary-700 hover:text-primary-800 border border-primary-100 bg-primary-50 px-3 py-1.5 rounded-xl"
+                >
+                  <FileText size={13} /> Invoice
+                </button>
+                <button onClick={closeOrderModal} className="text-gray-400 hover:text-gray-600 text-sm font-bold">
+                  Close
+                </button>
+              </div>
             </div>
 
             {/* Customer Shipping Address details */}
@@ -250,9 +309,15 @@ const OrderManagement = () => {
                 <User size={14} className="text-primary-700" /> Shipping Destination:
               </div>
               <p className="text-gray-600 leading-tight">
-                <strong>Name:</strong> {selectedOrder.shippingAddress.name} <br/>
-                <strong>Phone:</strong> {selectedOrder.shippingAddress.phone} <br/>
-                <strong>Address:</strong> {selectedOrder.shippingAddress.address}, {selectedOrder.shippingAddress.city}, {selectedOrder.shippingAddress.state} - {selectedOrder.shippingAddress.pincode}
+                <strong>Name:</strong> {selectedOrder.shippingAddress?.name || "—"} <br/>
+                <strong>Phone:</strong> {selectedOrder.shippingAddress?.phone || "—"} <br/>
+                {selectedOrder.shippingAddress?.email && (
+                  <><strong>Email:</strong> {selectedOrder.shippingAddress.email} <br/></>
+                )}
+                <strong>Address:</strong> {selectedOrder.shippingAddress?.address || "—"}, {selectedOrder.shippingAddress?.city || ""}{selectedOrder.shippingAddress?.district ? `, ${selectedOrder.shippingAddress.district}` : ""}, {selectedOrder.shippingAddress?.state || ""} - {selectedOrder.shippingAddress?.pincode || ""}
+                {selectedOrder.shippingAddress?.notes && (
+                  <><br/><strong>Notes:</strong> {selectedOrder.shippingAddress.notes}</>
+                )}
               </p>
             </div>
 

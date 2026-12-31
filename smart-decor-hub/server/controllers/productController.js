@@ -1,93 +1,171 @@
-const Product = require("../models/Product");
-const Category = require("../models/Category");
+const { prisma } = require("../config/prisma");
+const { publicCache } = require("../utils/simpleCache");
+const {
+  isValidUuid,
+  serializeProduct,
+  toNumber,
+} = require("../utils/serializers");
 
-// Create Product
+const resolveCategory = async (categoryInput) => {
+  if (!categoryInput || typeof categoryInput !== "string") return null;
+  const trimmed = categoryInput.trim();
+  if (!trimmed) return null;
+
+  if (isValidUuid(trimmed)) {
+    const byId = await prisma.category.findUnique({ where: { id: trimmed } });
+    if (byId) return byId;
+  }
+
+  return prisma.category.findFirst({
+    where: {
+      OR: [
+        { name: { equals: trimmed, mode: "insensitive" } },
+        { slug: { equals: trimmed.toLowerCase() } },
+      ],
+    },
+  });
+};
+
+const pickProductData = (body, categoryId) => ({
+  name: body.name,
+  categoryId,
+  price: Number(body.price),
+  description: body.description,
+  image: body.image || "",
+  images: Array.isArray(body.images) ? body.images : [],
+  brand: body.brand || "BEST HOME DECORS",
+  features: Array.isArray(body.features) ? body.features : [],
+  specifications:
+    body.specifications && typeof body.specifications === "object"
+      ? body.specifications
+      : {},
+  discount: body.discount !== undefined ? Number(body.discount) : 0,
+  sku: body.sku,
+  stock: body.stock !== undefined ? Math.floor(Number(body.stock)) : 0,
+  isFeatured: Boolean(body.isFeatured),
+  status: body.status || "Active",
+});
+
+// @desc    Create Product
+// @route   POST /api/products
+// @access  Private/Admin
 const createProduct = async (req, res, next) => {
   try {
-    const product = await Product.create(req.body);
+    const category = await resolveCategory(req.body.categoryId || req.body.category);
+    if (!category) {
+      return res.status(400).json({
+        message: "Selected category does not exist. Please create it first.",
+      });
+    }
 
-    res.status(201).json(product);
+    const product = await prisma.product.create({
+      data: pickProductData(req.body, category.id),
+      include: { category: true },
+    });
+
+    publicCache.clearByPrefix("categories:");
+    return res.status(201).json(serializeProduct(product));
   } catch (error) {
     next(error);
   }
 };
 
-// Get All Products
+// @desc    Get All Products
+// @route   GET /api/products
+// @access  Public
 const getProducts = async (req, res, next) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 0; // 0 or empty means all products
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const requestedLimit = parseInt(req.query.limit, 10) || 0;
+    const limit = requestedLimit > 0 ? Math.min(requestedLimit, 100) : 200;
     const skip = (page - 1) * limit;
 
-    // Filters
-    const filter = {};
+    const where = {};
 
     if (req.query.category && req.query.category !== "All") {
-      filter.category = req.query.category;
+      const cat = String(req.query.category).trim();
+      where.category = isValidUuid(cat)
+        ? { id: cat }
+        : {
+            OR: [
+              { name: { equals: cat, mode: "insensitive" } },
+              { slug: { equals: cat.toLowerCase() } },
+            ],
+          };
     }
 
     if (req.query.brand) {
-      filter.brand = req.query.brand;
+      where.brand = { equals: String(req.query.brand), mode: "insensitive" };
     }
 
-    if (req.query.isFeatured) {
-      filter.isFeatured = req.query.isFeatured === "true";
+    if (req.query.isFeatured !== undefined) {
+      where.isFeatured = req.query.isFeatured === "true";
     }
 
     if (req.query.status) {
-      filter.status = req.query.status;
-    }
-
-    // Price filters
-    if (req.query.priceMin || req.query.priceMax) {
-      filter.price = {};
-      if (req.query.priceMin) filter.price.$gte = Number(req.query.priceMin);
-      if (req.query.priceMax) filter.price.$lte = Number(req.query.priceMax);
-    }
-
-    // Search query
-    if (req.query.search && req.query.search.trim() !== "") {
-      const searchRegex = new RegExp(req.query.search.trim(), "i");
-      filter.$or = [
-        { name: searchRegex },
-        { description: searchRegex },
-        { brand: searchRegex },
-        { sku: searchRegex },
-      ];
-    }
-
-    // Sorting
-    let sort = { createdAt: -1 }; // default newest
-    if (req.query.sortBy) {
-      switch (req.query.sortBy) {
-        case "price-asc":
-          sort = { price: 1 };
-          break;
-        case "price-desc":
-          sort = { price: -1 };
-          break;
-        case "name-asc":
-          sort = { name: 1 };
-          break;
-        case "name-desc":
-          sort = { name: -1 };
-          break;
-        default:
-          sort = { createdAt: -1 };
+      const allowedStatuses = ["Active", "Draft", "Archived"];
+      if (allowedStatuses.includes(req.query.status)) {
+        where.status = req.query.status;
       }
     }
 
-    const totalProducts = await Product.countDocuments(filter);
-
-    let query = Product.find(filter).sort(sort);
-    if (limit > 0) {
-      query = query.skip(skip).limit(limit);
+    if (req.query.priceMin || req.query.priceMax) {
+      where.price = {};
+      if (req.query.priceMin && !Number.isNaN(Number(req.query.priceMin))) {
+        where.price.gte = Number(req.query.priceMin);
+      }
+      if (req.query.priceMax && !Number.isNaN(Number(req.query.priceMax))) {
+        where.price.lte = Number(req.query.priceMax);
+      }
     }
 
-    const products = await query;
+    if (req.query.search && req.query.search.trim() !== "") {
+      const term = req.query.search.trim();
+      where.OR = [
+        { name: { contains: term, mode: "insensitive" } },
+        { description: { contains: term, mode: "insensitive" } },
+        { brand: { contains: term, mode: "insensitive" } },
+        { sku: { contains: term, mode: "insensitive" } },
+      ];
+    }
 
-    res.json({
-      products,
+    let orderBy = { createdAt: "desc" };
+    if (req.query.sortBy) {
+      switch (req.query.sortBy) {
+        case "price-asc":
+          orderBy = { price: "asc" };
+          break;
+        case "price-desc":
+          orderBy = { price: "desc" };
+          break;
+        case "name-asc":
+          orderBy = { name: "asc" };
+          break;
+        case "name-desc":
+          orderBy = { name: "desc" };
+          break;
+        default:
+          orderBy = { createdAt: "desc" };
+      }
+    }
+
+    const totalProducts = await prisma.product.count({ where });
+
+    const findArgs = {
+      where,
+      orderBy,
+      include: { category: true },
+    };
+
+    if (limit > 0) {
+      findArgs.skip = skip;
+      findArgs.take = limit;
+    }
+
+    const products = await prisma.product.findMany(findArgs);
+
+    return res.json({
+      products: products.map(serializeProduct),
       totalProducts,
       totalPages: limit > 0 ? Math.ceil(totalProducts / limit) : 1,
       currentPage: page,
@@ -97,12 +175,19 @@ const getProducts = async (req, res, next) => {
   }
 };
 
-// Get Single Product
+// @desc    Get Single Product
+// @route   GET /api/products/:id
+// @access  Public
 const getProductById = async (req, res, next) => {
   try {
-    const product = await Product.findById(
-      req.params.id
-    );
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid product ID" });
+    }
+
+    const product = await prisma.product.findUnique({
+      where: { id: req.params.id },
+      include: { category: true },
+    });
 
     if (!product) {
       return res.status(404).json({
@@ -110,57 +195,76 @@ const getProductById = async (req, res, next) => {
       });
     }
 
-    res.json(product);
+    return res.json(serializeProduct(product));
   } catch (error) {
     next(error);
   }
 };
 
-// Update Product
+// @desc    Update Product
+// @route   PUT /api/products/:id
+// @access  Private/Admin
 const updateProduct = async (req, res, next) => {
   try {
-    const product = await Product.findById(
-      req.params.id
-    );
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid product ID" });
+    }
 
-    if (!product) {
+    const existing = await prisma.product.findUnique({
+      where: { id: req.params.id },
+      select: { id: true },
+    });
+
+    if (!existing) {
       return res.status(404).json({
         message: "Product not found",
       });
     }
 
-    const updatedProduct =
-      await Product.findByIdAndUpdate(
-        req.params.id,
-        req.body,
-        {
-          new: true,
-          runValidators: true,
-        }
-      );
+    const category = await resolveCategory(req.body.categoryId || req.body.category);
+    if (!category) {
+      return res.status(400).json({
+        message: "Selected category does not exist.",
+      });
+    }
 
-    res.json(updatedProduct);
+    const updatedProduct = await prisma.product.update({
+      where: { id: req.params.id },
+      data: pickProductData(req.body, category.id),
+      include: { category: true },
+    });
+
+    publicCache.clearByPrefix("categories:");
+    return res.json(serializeProduct(updatedProduct));
   } catch (error) {
     next(error);
   }
 };
 
-// Delete Product
+// @desc    Delete Product
+// @route   DELETE /api/products/:id
+// @access  Private/Admin
 const deleteProduct = async (req, res, next) => {
   try {
-    const product = await Product.findById(
-      req.params.id
-    );
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid product ID" });
+    }
 
-    if (!product) {
+    const existing = await prisma.product.findUnique({
+      where: { id: req.params.id },
+      select: { id: true },
+    });
+
+    if (!existing) {
       return res.status(404).json({
         message: "Product not found",
       });
     }
 
-    await product.deleteOne();
+    await prisma.product.delete({ where: { id: req.params.id } });
+    publicCache.clearByPrefix("categories:");
 
-    res.json({
+    return res.json({
       message: "Product deleted",
     });
   } catch (error) {
@@ -168,29 +272,54 @@ const deleteProduct = async (req, res, next) => {
   }
 };
 
-// Get live autocomplete search suggestions
+// @desc    Get live autocomplete search suggestions
+// @route   GET /api/products/search/suggestions
+// @access  Public
 const getSearchSuggestions = async (req, res, next) => {
   try {
-    const query = req.query.q ? req.query.q.trim() : "";
+    const query = req.query.q ? String(req.query.q).trim() : "";
     if (!query) {
       return res.json({ products: [], categories: [] });
     }
 
-    const searchRegex = new RegExp(query, "i");
-
-    // Parallel database query projection mapping
     const [products, categories] = await Promise.all([
-      Product.find(
-        {
+      prisma.product.findMany({
+        where: {
           status: "Active",
-          $or: [{ name: searchRegex }, { brand: searchRegex }, { sku: searchRegex }],
+          OR: [
+            { name: { contains: query, mode: "insensitive" } },
+            { brand: { contains: query, mode: "insensitive" } },
+            { sku: { contains: query, mode: "insensitive" } },
+          ],
         },
-        "_id name category brand image price discount"
-      ).limit(5),
-      Category.find({ name: searchRegex }, "name slug").limit(3),
+        include: { category: { select: { name: true, slug: true } } },
+        take: 5,
+      }),
+      prisma.category.findMany({
+        where: { name: { contains: query, mode: "insensitive" } },
+        select: { id: true, name: true, slug: true },
+        take: 3,
+      }),
     ]);
 
-    res.json({ products, categories });
+    return res.json({
+      products: products.map((p) => ({
+        _id: p.id,
+        id: p.id,
+        name: p.name,
+        category: p.category ? p.category.name : "",
+        brand: p.brand,
+        image: p.image,
+        price: toNumber(p.price),
+        discount: toNumber(p.discount),
+      })),
+      categories: categories.map((c) => ({
+        _id: c.id,
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+      })),
+    });
   } catch (error) {
     next(error);
   }

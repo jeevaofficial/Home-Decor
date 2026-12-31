@@ -5,6 +5,9 @@ import ProductCard from "../components/ProductCard";
 import SEO from "../components/SEO";
 import CategoryCard from "../components/CategoryCard";
 import Loader from "../components/Loader";
+import CurtainIntro from "../components/CurtainIntro";
+import InteractiveShowcase from "../components/InteractiveShowcase";
+import ExclusiveOffers from "../components/ExclusiveOffers";
 import {
   ArrowRight,
   Phone,
@@ -73,13 +76,14 @@ const Home = () => {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
     "name": BUSINESS.name,
-    "image": "https://images.unsplash.com/photo-1629851179768-3069b165b4ec?w=600&q=80",
-    "@id": "https://best-home-decors.vercel.app/#localbusiness",
-    "url": "https://best-home-decors.vercel.app/",
-    "telephone": BUSINESS.phone,
+    "image": "https://best-home-decors-web-eta.vercel.app/logo.png",
+    "@id": "https://best-home-decors-web-eta.vercel.app/#localbusiness",
+    "url": "https://best-home-decors-web-eta.vercel.app/",
+    "telephone": `+91${BUSINESS.phones[0].replace(/\D/g, "")}`,
+    "sameAs": [BUSINESS.social.instagram],
     "address": {
       "@type": "PostalAddress",
-      "streetAddress": BUSINESS.address,
+      "streetAddress": BUSINESS.address.full,
       "addressLocality": "Hosur",
       "addressRegion": "Tamil Nadu",
       "postalCode": "635109",
@@ -94,12 +98,13 @@ const Home = () => {
       "@type": "OpeningHoursSpecification",
       "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
       "opens": "09:00",
-      "closes": "20:00"
+      "closes": "19:00"
     }
   };
 
   return (
     <div className="space-y-20 sm:space-y-28 pb-16">
+      <CurtainIntro />
       <SEO
         title={`${BUSINESS.name} | Premium Home Decor Solutions`}
         description="Premium mosquito nets, custom curtains, and blinds installation in Hosur, Tamil Nadu. Direct showroom pricing with custom fit configurations."
@@ -186,6 +191,12 @@ const Home = () => {
           </div>
         </div>
       </section>
+
+      {/* Dynamic Admin-Controlled Exclusive Offers (hidden if none active) */}
+      <ExclusiveOffers />
+
+      {/* Interactive Home Decor Showroom */}
+      <InteractiveShowcase />
 
       {/* Product Categories */}
       <section className="bg-accent-gray py-16 sm:py-20">

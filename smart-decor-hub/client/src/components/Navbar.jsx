@@ -7,7 +7,7 @@ import { BUSINESS } from "../constants/business";
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
   const { cartCount, openCart } = useCart();
   const navigate = useNavigate();
 
@@ -90,13 +90,15 @@ const Navbar = () => {
                 >
                   Orders
                 </Link>
-                <Link
-                  to="/admin/dashboard"
-                  className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-primary-700"
-                >
-                  <LayoutDashboard size={16} />
-                  Admin
-                </Link>
+                {isAdmin && (
+                  <Link
+                    to="/admin/dashboard"
+                    className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-primary-700"
+                  >
+                    <LayoutDashboard size={16} />
+                    Admin
+                  </Link>
+                )}
                 <button
                   onClick={handleLogout}
                   className="flex items-center gap-1 text-sm text-red-600 hover:text-red-700 border border-red-200 py-1.5 px-3 rounded-full"
@@ -111,7 +113,7 @@ const Navbar = () => {
                 className="flex items-center gap-1.5 text-sm font-medium text-gray-600 hover:text-primary-700 ml-2"
               >
                 <User size={16} />
-                Admin
+                Login
               </Link>
             )}
           </div>
@@ -183,14 +185,16 @@ const Navbar = () => {
                 >
                   Order History
                 </Link>
-                <Link
-                  to="/admin/dashboard"
-                  onClick={() => setIsOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2.5 text-gray-700"
-                >
-                  <LayoutDashboard size={18} />
-                  Admin Dashboard
-                </Link>
+                {isAdmin && (
+                  <Link
+                    to="/admin/dashboard"
+                    onClick={() => setIsOpen(false)}
+                    className="flex items-center gap-2 px-3 py-2.5 text-gray-700"
+                  >
+                    <LayoutDashboard size={18} />
+                    Admin Dashboard
+                  </Link>
+                )}
                 <button
                   onClick={() => {
                     setIsOpen(false);

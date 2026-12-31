@@ -82,10 +82,10 @@ const Categories = () => {
     setSuccessMsg("");
     try {
       await productService.deleteCategory(id);
-      setSuccessMsg("Department deleted successfully.");
+      setSuccessMsg("Category deleted successfully.");
       loadCategories();
     } catch (err) {
-      setError("Failed to delete department.");
+      setError(err.response?.data?.message || "Failed to delete category.");
     }
   };
 
@@ -186,16 +186,23 @@ const Categories = () => {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              {error && (
+                <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-xl flex items-center gap-2">
+                  <AlertCircle size={16} className="flex-shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Department Name</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Category Name</label>
                 <input
                   type="text"
                   name="name"
                   required
                   value={formData.name}
                   onChange={handleInputChange}
-                  placeholder="e.g. Wall Accent Lights"
-                  className="w-full bg-accent-cream border border-gray-100 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none"
+                  placeholder="e.g. Curtains"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none"
                 />
               </div>
 
@@ -206,8 +213,8 @@ const Categories = () => {
                   rows="3"
                   value={formData.description}
                   onChange={handleInputChange}
-                  placeholder="Summarize the core collection item styles contained in this department..."
-                  className="w-full bg-accent-cream border border-gray-100 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none resize-none"
+                  placeholder="Summarize the core collection item styles contained in this category..."
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-xs focus:border-primary-500 focus:outline-none resize-none"
                 ></textarea>
               </div>
 
@@ -267,6 +274,7 @@ const Categories = () => {
                   <th className="p-5 font-semibold">Name</th>
                   <th className="p-5 font-semibold">Description</th>
                   <th className="p-5 font-semibold">URL Slug</th>
+                  <th className="p-5 font-semibold">Products</th>
                   <th className="p-5 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
@@ -291,19 +299,28 @@ const Categories = () => {
                     <td className="p-5 font-medium text-accent-charcoal text-sm">{c.name}</td>
                     <td className="p-5 text-gray-500 max-w-xs truncate">{c.description || "—"}</td>
                     <td className="p-5 text-primary-600 font-semibold">{c.slug}</td>
-                    <td className="p-5 text-right flex items-center justify-end gap-2.5 h-16">
-                      <button
-                        onClick={() => handleEdit(c)}
-                        className="p-2 text-gray-400 hover:text-primary-600 bg-gray-50 hover:bg-primary-50 border border-gray-100 hover:border-primary-100 rounded-xl transition-colors"
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(c._id)}
-                        className="p-2 text-gray-400 hover:text-red-600 bg-gray-50 hover:bg-red-50 border border-gray-100 hover:border-red-100 rounded-xl transition-colors"
-                      >
-                        <Trash2 size={15} />
-                      </button>
+                    <td className="p-5">
+                      <span className="px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 font-bold text-[10px]">
+                        {c.productCount ?? 0}
+                      </span>
+                    </td>
+                    <td className="p-5 text-right">
+                      <div className="flex items-center justify-end gap-2.5">
+                        <button
+                          onClick={() => handleEdit(c)}
+                          title="Edit Category"
+                          className="p-2 text-gray-400 hover:text-primary-600 bg-gray-50 hover:bg-primary-50 border border-gray-100 hover:border-primary-100 rounded-xl transition-colors"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(c._id)}
+                          title="Delete Category"
+                          className="p-2 text-gray-400 hover:text-red-600 bg-gray-50 hover:bg-red-50 border border-gray-100 hover:border-red-100 rounded-xl transition-colors"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

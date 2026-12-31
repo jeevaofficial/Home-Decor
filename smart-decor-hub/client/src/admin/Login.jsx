@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Home, KeyRound, Mail, AlertTriangle, LogIn } from "lucide-react";
+import { isAdminUser } from "../utils/isAdminUser";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -18,7 +19,7 @@ const Login = () => {
   }, []);
 
   useEffect(() => {
-    if (user) navigate("/admin/dashboard");
+    if (isAdminUser(user)) navigate("/admin/dashboard");
   }, [user, navigate]);
 
   useEffect(() => {
@@ -33,7 +34,11 @@ const Login = () => {
     setError("");
 
     try {
-      await login(email, password);
+      const loggedInUser = await login(email, password);
+      if (!isAdminUser(loggedInUser)) {
+        setError("This account does not have admin access.");
+        return;
+      }
       navigate("/admin/dashboard");
     } catch (err) {
       setError(err.response?.data?.message || "Invalid credentials. Please try again.");
