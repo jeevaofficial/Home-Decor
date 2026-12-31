@@ -56,6 +56,7 @@ const Checkout = () => {
   const [selectedOfferId, setSelectedOfferId] = useState("");
   const [offerCheck, setOfferCheck] = useState(null);
   const [offerError, setOfferError] = useState("");
+  const [paymentConfig, setPaymentConfig] = useState(null);
 
   const [form, setForm] = useState({
     name: user?.name || "",
@@ -75,6 +76,9 @@ const Checkout = () => {
     API.get("/offers/active")
       .then((res) => setAvailableOffers(Array.isArray(res.data) ? res.data : []))
       .catch(() => setAvailableOffers([]));
+    API.get("/payment/config")
+      .then((res) => setPaymentConfig(res.data || null))
+      .catch(() => setPaymentConfig(null));
   }, []);
 
   const handleApplyOffer = async (offerId) => {
@@ -141,7 +145,7 @@ const Checkout = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const openRazorpayCheckout = async ({ orderId, amount, currency, dbOrderId }) => {
+  const openRazorpayCheckout = async ({ orderId, amount, currency, keyId, dbOrderId }) => {
     const loaded = await loadRazorpayScript();
     if (!loaded) {
       setError("Failed to load Razorpay payment gateway. Check your internet connection.");
@@ -149,7 +153,13 @@ const Checkout = () => {
       return;
     }
 
-    const key = import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_placeholder_key";
+    // Always use the matching public Key ID returned by the backend (never a placeholder fallback)
+    const key = keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || "";
+    if (!key) {
+      setError("Razorpay Key ID is not configured. Please contact the store owner.");
+      setSubmitting(false);
+      return;
+    }
 
     const options = {
       key,
@@ -185,7 +195,7 @@ const Checkout = () => {
       modal: {
         ondismiss: () => {
           setSubmitting(false);
-          setPendingRetryOrder({ orderId, amount, currency, dbOrderId });
+          setPendingRetryOrder({ orderId, amount, currency, keyId, dbOrderId });
           setError(
             "Payment was cancelled before completion. You can safely retry payment below without creating a duplicate order."
           );
@@ -199,7 +209,7 @@ const Checkout = () => {
     const rzp = new window.Razorpay(options);
     rzp.on("payment.failed", (resp) => {
       setSubmitting(false);
-      setPendingRetryOrder({ orderId, amount, currency, dbOrderId });
+      setPendingRetryOrder({ orderId, amount, currency, keyId, dbOrderId });
       setError(
         resp.error?.description ||
           "Payment failed. Your order is saved safely — retry payment below or view it in Orders."
@@ -227,7 +237,7 @@ const Checkout = () => {
 
       const orderRes = await API.post("/payment/order", {
         offerId: offerCheck?.eligible ? selectedOfferId : undefined,
-        couponCode: offerCheck?.eligible ? undefined : couponCode,
+        couponCode: offerCheck?.eligible ? undefined : couponCode || undefined,
         shippingAddress: {
           name: form.name.trim(),
           phone: form.phone.trim(),
@@ -529,10 +539,17 @@ const Checkout = () => {
               </div>
 
               <div className="space-y-3">
+                {paymentConfig && !paymentConfig.configured && (
+                  <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs p-3.5 rounded-2xl">
+                    Online payment is not yet configured on this server (Razorpay test keys missing).
+                    You can also place your order via WhatsApp until merchant keys are added.
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={handlePayNow}
-                  disabled={submitting || !user}
+                  disabled={submitting || !user || (paymentConfig && !paymentConfig.configured)}
                   className="w-full bg-primary-700 hover:bg-primary-800 text-white py-3.5 rounded-full font-bold text-sm flex items-center justify-center gap-2 shadow-md disabled:opacity-60 transition-all"
                 >
                   <CreditCard size={18} />
@@ -703,7 +720,7 @@ const Checkout = () => {
 
           <a
             href={`https://wa.me/${BUSINESS.whatsapp}?text=${encodeURIComponent(
-              `Hi BEST HOME DECORS, I have a question about my checkout order totaling ${formatPrice(grandTotal)}.`
+              `Hi BEST HOME DECORS, I have a question about my checkout order totaling ${formatPrice(effectiveGrandTotal)}.`
             )}`}
             target="_blank"
             rel="noopener noreferrer"

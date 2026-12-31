@@ -1,10 +1,30 @@
 const errorHandler = (err, req, res, next) => {
+  // Razorpay SDK throws plain objects like { statusCode, error: { code, description } } without err.message
+  const isRazorpayError =
+    Boolean(err?.error?.description) &&
+    typeof err.statusCode === "number" &&
+    !err.code;
+
   // Never log raw secrets or authorization headers
-  console.error("API Error:", err.code || err.name || "Error", "-", err.message);
+  console.error(
+    "API Error:",
+    err.code || err.name || (isRazorpayError ? "RazorpayAPIError" : "Error"),
+    "-",
+    err.message || err?.error?.description || "Unknown error"
+  );
 
   let statusCode = err.statusCode || err.status || 500;
   let message = err.message || "Internal Server Error";
   let errors = undefined;
+
+  if (isRazorpayError) {
+    // Translate upstream gateway errors to 502 so client auth interceptors don't treat gateway 401 as JWT logout
+    statusCode = err.statusCode === 401 ? 502 : err.statusCode >= 500 ? 502 : err.statusCode;
+    message =
+      err.statusCode === 401
+        ? "Razorpay authentication failed. Verify RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in server environment variables."
+        : `Payment gateway error: ${err.error.description}`;
+  }
 
   // Prisma known request errors
   if (err.code === "P2002") {

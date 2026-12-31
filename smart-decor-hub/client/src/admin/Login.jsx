@@ -41,7 +41,17 @@ const Login = () => {
       }
       navigate("/admin/dashboard");
     } catch (err) {
-      setError(err.response?.data?.message || "Invalid credentials. Please try again.");
+      const status = err.response?.status;
+      const serverMsg = err.response?.data?.message;
+      if (status === 401) {
+        setError(serverMsg || "Invalid credentials. Please try again.");
+      } else if (status === 404) {
+        setError("Login API endpoint not found (404). Verify VITE_API_URL configuration.");
+      } else if (!err.response) {
+        setError("Cannot reach the server. Please check backend status and try again.");
+      } else {
+        setError(serverMsg || "Server error during login. Please try again shortly.");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -75,7 +85,7 @@ const Login = () => {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@besthomedecors.com"
+                placeholder="besthomedecorshosur@gmail.com"
                 className="w-full bg-accent-gray border border-gray-100 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:border-primary-500 focus:outline-none"
               />
             </div>

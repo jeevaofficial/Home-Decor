@@ -16,15 +16,67 @@ const {
 } = require("../utils/serializers");
 
 let razorpayClient = null;
+let razorpayClientKeyId = null;
+
+const isPlaceholderValue = (val) => {
+  if (!val || typeof val !== "string") return true;
+  const trimmed = val.trim();
+  if (!trimmed) return true;
+  return /placeholder|replace[_-]?me|your[_-]?key/i.test(trimmed);
+};
+
+const getRazorpayConfig = () => {
+  const keyId = (process.env.RAZORPAY_KEY_ID || "").trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
+
+  if (isPlaceholderValue(keyId) || isPlaceholderValue(keySecret)) {
+    return { configured: false, keyId: null, keySecret: null, mode: null };
+  }
+
+  const validPrefix = keyId.startsWith("rzp_test_") || keyId.startsWith("rzp_live_");
+  if (!validPrefix) {
+    return { configured: false, keyId: null, keySecret: null, mode: null };
+  }
+
+  return {
+    configured: true,
+    keyId,
+    keySecret,
+    mode: keyId.startsWith("rzp_live_") ? "live" : "test",
+  };
+};
 
 const getRazorpayClient = () => {
-  if (!razorpayClient) {
-    razorpayClient = new Razorpay({
-      key_id: process.env.RAZORPAY_KEY_ID || "rzp_test_placeholder_key",
-      key_secret: process.env.RAZORPAY_KEY_SECRET || "placeholder_secret",
-    });
+  const config = getRazorpayConfig();
+  if (!config.configured) {
+    const err = new Error(
+      "Razorpay is not configured on the server. Add valid RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET test keys to server/.env and restart the server."
+    );
+    err.statusCode = 503;
+    throw err;
   }
-  return razorpayClient;
+
+  // Re-initialize automatically if the env key ID changes
+  if (!razorpayClient || razorpayClientKeyId !== config.keyId) {
+    razorpayClient = new Razorpay({
+      key_id: config.keyId,
+      key_secret: config.keySecret,
+    });
+    razorpayClientKeyId = config.keyId;
+  }
+
+  return { client: razorpayClient, config };
+};
+
+// Public endpoint returning safe Razorpay checkout configuration (never exposes secrets)
+const getPaymentConfig = (req, res) => {
+  const config = getRazorpayConfig();
+  return res.json({
+    configured: config.configured,
+    keyId: config.configured ? config.keyId : null,
+    mode: config.mode,
+    currency: "INR",
+  });
 };
 
 const signaturesMatch = (expected, provided) => {
@@ -177,6 +229,9 @@ const createOrder = async (req, res, next) => {
       notes: shippingAddress.notes ? String(shippingAddress.notes).trim() : "",
     };
 
+    // Validate Razorpay configuration BEFORE creating any DB order/payment records
+    const { client: rzpClient, config: rzpConfig } = getRazorpayClient();
+
     // Guard against rapid duplicate clicks creating multiple identical Pending orders
     const recentWindow = new Date(Date.now() - 2 * 60 * 1000);
     const existingPending = await prisma.order.findFirst({
@@ -207,15 +262,24 @@ const createOrder = async (req, res, next) => {
           orderId: existingPending.payment.razorpayOrderId,
           amount: Math.round(toNumber(existingPending.payment.amount) * 100),
           currency: existingPending.payment.currency || "INR",
+          keyId: rzpConfig.keyId,
+          mode: rzpConfig.mode,
           paymentId: existingPending.payment.id,
           dbOrderId: existingPending.id,
+          breakdown: {
+            subtotal: Number(subtotal.toFixed(2)),
+            gst: Number(gst.toFixed(2)),
+            deliveryCharge,
+            discount: Number(promoDiscount.toFixed(2)),
+            grandTotal,
+          },
           reused: true,
         });
       }
     }
 
     // Create Order in Razorpay
-    const rzpOrder = await getRazorpayClient().orders.create({
+    const rzpOrder = await rzpClient.orders.create({
       amount: grandTotal * 100, // in paisa
       currency: "INR",
       receipt: `receipt_order_${Date.now()}`,
@@ -269,8 +333,17 @@ const createOrder = async (req, res, next) => {
       orderId: rzpOrder.id,
       amount: rzpOrder.amount,
       currency: rzpOrder.currency,
+      keyId: rzpConfig.keyId,
+      mode: rzpConfig.mode,
       paymentId: payment.id,
       dbOrderId: order.id,
+      breakdown: {
+        subtotal: Number(subtotal.toFixed(2)),
+        gst: Number(gst.toFixed(2)),
+        deliveryCharge,
+        discount: Number(promoDiscount.toFixed(2)),
+        grandTotal,
+      },
     });
   } catch (error) {
     next(error);
@@ -302,12 +375,17 @@ const retryOrderPayment = async (req, res, next) => {
       return res.status(400).json({ message: "This order has already been paid." });
     }
 
+    // Validate Razorpay configuration before reusing/creating gateway order
+    const { client: rzpClient, config: rzpConfig } = getRazorpayClient();
+
     // If existing payment is still Pending, reuse the exact same Razorpay order ID
     if (order.payment && order.payment.status === "Pending") {
       return res.json({
         orderId: order.payment.razorpayOrderId,
         amount: Math.round(toNumber(order.payment.amount) * 100),
         currency: order.payment.currency || "INR",
+        keyId: rzpConfig.keyId,
+        mode: rzpConfig.mode,
         paymentId: order.payment.id,
         dbOrderId: order.id,
       });
@@ -315,7 +393,7 @@ const retryOrderPayment = async (req, res, next) => {
 
     // If previous payment Failed, create a fresh Razorpay order and update the order's payment link atomically
     const amount = Math.round(toNumber(order.totalAmount));
-    const rzpOrder = await getRazorpayClient().orders.create({
+    const rzpOrder = await rzpClient.orders.create({
       amount: amount * 100,
       currency: "INR",
       receipt: `retry_${String(order.id).slice(-8)}_${Date.now()}`,
@@ -350,6 +428,8 @@ const retryOrderPayment = async (req, res, next) => {
       orderId: rzpOrder.id,
       amount: rzpOrder.amount,
       currency: rzpOrder.currency,
+      keyId: rzpConfig.keyId,
+      mode: rzpConfig.mode,
       paymentId: newPayment.id,
       dbOrderId: order.id,
     });
@@ -534,7 +614,8 @@ const initiateRefund = async (req, res, next) => {
         .json({ message: "No Razorpay payment ID mapped" });
     }
 
-    const refund = await getRazorpayClient().payments.refund(
+    const { client: rzpClient } = getRazorpayClient();
+    const refund = await rzpClient.payments.refund(
       payment.razorpayPaymentId,
       {
         amount: Math.round(toNumber(payment.amount) * 100),
@@ -575,6 +656,7 @@ const initiateRefund = async (req, res, next) => {
 };
 
 module.exports = {
+  getPaymentConfig,
   createOrder,
   retryOrderPayment,
   verifySignature,

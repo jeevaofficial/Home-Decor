@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "test": "node --test",
     "admin:setup": "node scripts/setupAdmin.js",
+    "admin:reset-password": "node scripts/resetAdminPassword.js",
     "categories:init": "node scripts/initCategories.js",
     "catalogue:sample": "node scripts/initSampleCatalogue.js",
     "prisma:validate": "prisma validate",

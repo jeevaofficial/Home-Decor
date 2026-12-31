@@ -75,10 +75,15 @@ const PaymentHistory = () => {
 
     try {
       const retryRes = await API.post(`/payment/retry/${order._id}`);
-      const { orderId, amount, currency } = retryRes.data;
+      const { orderId, amount, currency, keyId } = retryRes.data;
+      const key = keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || "";
+      if (!key) {
+        alert("Online payment is not configured on the server yet.");
+        return;
+      }
 
       const options = {
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_placeholder_key",
+        key,
         amount,
         currency,
         name: "BEST HOME DECORS",

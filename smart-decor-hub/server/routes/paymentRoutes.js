@@ -1,6 +1,7 @@
 const express = require("express");
 const { protect, admin } = require("../middleware/authMiddleware");
 const {
+  getPaymentConfig,
   createOrder,
   retryOrderPayment,
   verifySignature,
@@ -10,6 +11,9 @@ const {
 } = require("../controllers/paymentController");
 
 const router = express.Router();
+
+// Public safe gateway status (never exposes secrets)
+router.get("/config", getPaymentConfig);
 
 // Webhook endpoint must be public and handles its own signature verification
 router.post("/webhook", handleWebhook);

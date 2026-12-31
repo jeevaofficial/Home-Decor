@@ -715,3 +715,114 @@ test("offer admin routes require authentication and exact admin role", () => {
     ["protect", "admin"]
   );
 });
+
+test("payment config reports unconfigured safely and never leaks secrets", () => {
+  const origId = process.env.RAZORPAY_KEY_ID;
+  const origSecret = process.env.RAZORPAY_KEY_SECRET;
+  delete process.env.RAZORPAY_KEY_ID;
+  delete process.env.RAZORPAY_KEY_SECRET;
+
+  try {
+    const controller = proxyquire("../controllers/paymentController", {
+      "../config/prisma": { prisma: {} },
+      "../services/mailService": { sendOrderConfirmation: async () => {} },
+      "../services/paymentSettlement": {
+        settleCapturedPayment: async () => {},
+        markPaymentFailed: async () => {},
+      },
+      "../services/notificationService": { notifyNewOrder: async () => {} },
+      "../services/offerService": { calculateOfferDiscount: () => ({ eligible: false, discount: 0 }) },
+    });
+
+    const res = response();
+    controller.getPaymentConfig({}, res);
+    assert.equal(res.body.configured, false);
+    assert.equal(res.body.keyId, null);
+    assert.equal("keySecret" in res.body, false);
+  } finally {
+    if (origId !== undefined) process.env.RAZORPAY_KEY_ID = origId;
+    if (origSecret !== undefined) process.env.RAZORPAY_KEY_SECRET = origSecret;
+  }
+});
+
+test("createOrder fails cleanly with 503 when Razorpay keys are missing", async () => {
+  const origId = process.env.RAZORPAY_KEY_ID;
+  const origSecret = process.env.RAZORPAY_KEY_SECRET;
+  delete process.env.RAZORPAY_KEY_ID;
+  delete process.env.RAZORPAY_KEY_SECRET;
+
+  try {
+    const controller = proxyquire("../controllers/paymentController", {
+      "../config/prisma": {
+        prisma: {
+          cart: {
+            findUnique: async () => ({
+              id: CART_1_ID,
+              items: [
+                {
+                  quantity: 1,
+                  product: {
+                    id: ORDER_1_ID,
+                    name: "Curtain",
+                    status: "Active",
+                    price: 1000,
+                    discount: 0,
+                    stock: 5,
+                    categoryId: USER_1_ID,
+                  },
+                },
+              ],
+            }),
+          },
+        },
+      },
+      "../services/mailService": { sendOrderConfirmation: async () => {} },
+      "../services/paymentSettlement": {
+        settleCapturedPayment: async () => {},
+        markPaymentFailed: async () => {},
+      },
+      "../services/notificationService": { notifyNewOrder: async () => {} },
+      "../services/offerService": { calculateOfferDiscount: () => ({ eligible: false, discount: 0 }) },
+    });
+
+    let caught = null;
+    await controller.createOrder(
+      {
+        user: { id: USER_1_ID, email: "u@example.test" },
+        body: {
+          shippingAddress: {
+            name: "Buyer",
+            phone: "9876543210",
+            address: "123 St",
+            city: "Hosur",
+            pincode: "635109",
+          },
+        },
+      },
+      response(),
+      (err) => {
+        caught = err;
+      }
+    );
+
+    assert.ok(caught);
+    assert.equal(caught.statusCode, 503);
+    assert.match(caught.message, /RAZORPAY_KEY_ID/);
+  } finally {
+    if (origId !== undefined) process.env.RAZORPAY_KEY_ID = origId;
+    if (origSecret !== undefined) process.env.RAZORPAY_KEY_SECRET = origSecret;
+  }
+});
+
+test("errorMiddleware maps Razorpay 401 SDK errors to 502 instead of JWT logout 401", () => {
+  const { errorHandler } = require("../middleware/errorMiddleware");
+  const res = response();
+  errorHandler(
+    { statusCode: 401, error: { code: "BAD_REQUEST_ERROR", description: "Authentication failed" } },
+    {},
+    res,
+    () => {}
+  );
+  assert.equal(res.statusCode, 502);
+  assert.match(res.body.message, /Razorpay authentication failed/i);
+});

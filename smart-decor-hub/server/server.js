@@ -33,7 +33,7 @@ const defaultOrigins = [
   "http://localhost:3000",
   "http://localhost:5173",
   "https://best-home-decors-web-eta.vercel.app",
-  "https://home-decor-vuee.onrender.com",
+  "https://home-decor-ksah.onrender.com",
 ];
 
 const envOrigins = (process.env.CLIENT_URL || "")

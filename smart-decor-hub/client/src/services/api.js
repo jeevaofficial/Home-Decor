@@ -2,7 +2,7 @@ import axios from "axios";
 
 const API = axios.create({
   baseURL:
-    import.meta.env.VITE_API_URL || "https://home-decor-vuee.onrender.com/api",
+    import.meta.env.VITE_API_URL || "https://home-decor-ksah.onrender.com/api",
   timeout: 15000,
 });
 
@@ -24,7 +24,9 @@ API.interceptors.request.use(
 API.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    const requestUrl = error.config?.url || "";
+    const isPaymentGatewayCall = requestUrl.startsWith("/payment");
+    if (error.response && error.response.status === 401 && !isPaymentGatewayCall) {
       // Token expired or invalid, log out user
       localStorage.removeItem("token");
       localStorage.removeItem("user");

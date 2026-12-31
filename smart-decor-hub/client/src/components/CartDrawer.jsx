@@ -82,7 +82,7 @@ const CartDrawer = () => {
       const { orderId, amount, currency } = orderRes.data;
 
       const options = {
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_placeholder_key",
+        key: orderRes.data.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || "",
         amount: amount,
         currency: currency,
         name: "BEST HOME DECORS",
